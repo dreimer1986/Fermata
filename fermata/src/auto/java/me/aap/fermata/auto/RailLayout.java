@@ -8,19 +8,34 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import java.util.Collections;
 import java.util.Locale;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 /** The visible controls and the rectangles AA reserves for them are separate layouts. */
 final class RailLayout {
 	private static final String HANDLE = "me.aap.fermata.RAIL_HANDLE";
 	private final WeakHashMap<FrameLayout, Boolean> panels = new WeakHashMap<>();
-	private final WeakHashMap<View, Integer> visibility = new WeakHashMap<>();
+	private final Set<View> hiddenControls = Collections.newSetFromMap(new WeakHashMap<>());
 	private ResultReceiver toggle;
 	private boolean collapsed;
 
 	void panel(FrameLayout root, boolean vertical) {
-		panels.put(root, vertical);
+		if (panels.put(root, vertical) == null) {
+			root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+				int old = vertical ? or - ol : ob - ot;
+				int size = vertical ? r - l : b - t;
+				int grip = dp(root, 20);
+				if (old > 0 && old <= grip && size > grip) root.post(() -> {
+					View controls = named(root, "rail");
+					if (controls != null) {
+						controls.requestLayout();
+						controls.invalidate();
+					}
+				});
+			});
+		}
 		drawPanel(root, vertical);
 	}
 
@@ -37,11 +52,12 @@ final class RailLayout {
 		if (controls == null || controls == root) return;
 		TextView grip = root.findViewWithTag(HANDLE);
 		if (collapsed) {
-			if (!visibility.containsKey(controls)) visibility.put(controls, controls.getVisibility());
-			controls.setVisibility(View.INVISIBLE);
-		} else {
-			Integer previous = visibility.remove(controls);
-			if (previous != null) controls.setVisibility(previous);
+			if (controls.getVisibility() == View.VISIBLE) {
+				hiddenControls.add(controls);
+				controls.setVisibility(View.INVISIBLE);
+			}
+		} else if (hiddenControls.remove(controls) && controls.getVisibility() == View.INVISIBLE) {
+			controls.setVisibility(View.VISIBLE);
 		}
 		if (toggle == null) {
 			if (grip != null) root.removeView(grip);

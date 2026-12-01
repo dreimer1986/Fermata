@@ -151,7 +151,9 @@ public class MirrorDisplay {
 		} else {
 			createSession();
 		}
-		if (oldSc != null) drawMsg(oldSc, R.string.app_name);
+		// A SurfaceHolder can reuse its Surface across a resize. Drawing the old
+		// placeholder there would overwrite the new mirror frame.
+		if (oldSc != null && oldSc.getSurface() != sc.getSurface()) drawMsg(oldSc, R.string.app_name);
 	}
 
 	public void releaseSurface(@NonNull SurfaceContainer sc) {

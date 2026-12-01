@@ -74,7 +74,7 @@ final class RailSession {
 	private static void setCollapsed(boolean hide, boolean fully) {
 		collapsed = hide;
 		hideCompletely = fully;
-		relayoutUntil = hide ? SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS : 0;
+		relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
 		Log.i("AA rail: requested collapsed=", hide, ", fully hidden=", fully);
 		publish();
 	}
@@ -116,7 +116,7 @@ final class RailSession {
 		boolean square = template && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_SQUARE_CORNERS);
 		boolean active = !screens.isEmpty() && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_RAIL_HANDLE);
 		if (square && !squarePublished) relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
-		if (screens.isEmpty() && (collapsed || squarePublished) && SystemClock.uptimeMillis() < relayoutUntil) {
+		if (screens.isEmpty() && (toggle != null || squarePublished) && SystemClock.uptimeMillis() < relayoutUntil) {
 			Log.i("AA rail: waiting for screen after relayout");
 			main.postAtTime(heartbeat, relayoutUntil);
 			return;

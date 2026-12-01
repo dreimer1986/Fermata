@@ -30,6 +30,7 @@ final class ProjectionRegions {
 	private Rect insets;
 	private Handler handler;
 	private boolean collapsed;
+	private int revision;
 
 	static ProjectionRegions forHost(ClassLoader loader, int version) throws ReflectiveOperationException {
 		return switch (version) {
@@ -113,14 +114,17 @@ final class ProjectionRegions {
 		square = squared;
 		collapsed = hide;
 		Object current = owner.get();
-		if (current != null) handler.post(() -> refresh(current, hide));
+		int expected = ++revision;
+		if (current != null) handler.post(() -> refresh(current, expected));
 	}
 
-	private void refresh(Object current, boolean hide) {
+	private void refresh(Object current, int expected) {
 		Rect snapshot;
+		boolean hide;
 		synchronized (this) {
-			if (current != owner.get() || collapsed != hide) return;
+			if (current != owner.get() || revision != expected) return;
 			snapshot = new Rect(insets);
+			hide = collapsed;
 		}
 		try {
 			// The collection hook first remeasures the live model. Then AA reads the

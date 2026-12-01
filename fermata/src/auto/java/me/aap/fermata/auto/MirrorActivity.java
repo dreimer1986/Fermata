@@ -29,7 +29,6 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.widget.AppCompatImageView;
 import androidx.car.app.SurfaceContainer;
 
-import com.google.android.apps.auto.sdk.CarActivity;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
@@ -39,7 +38,7 @@ import me.aap.utils.concurrent.ReschedulableTask;
 /**
  * @author Andrey Pavlenko
  */
-public class MirrorActivity extends CarActivity implements SurfaceHolder.Callback {
+public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.Callback {
 	private MirrorDisplay md;
 	private SurfaceContainer sc;
 	private ToolBar toolbar;
