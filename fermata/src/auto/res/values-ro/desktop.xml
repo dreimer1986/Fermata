@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_start_shizuku">Pornește Shizuku pe telefon și redeschide Fermata Desktop.</string>
+    <string name="desktop_permission">Autorizează Fermata în Shizuku pe telefon și redeschide Fermata Desktop.</string>
+    <string name="desktop_failed">Desktopul nu a putut fi afișat pe ecranul mașinii.</string>
+</resources>

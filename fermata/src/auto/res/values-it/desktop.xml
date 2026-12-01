@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_start_shizuku">Avvia Shizuku sul telefono e riapri Fermata Desktop.</string>
+    <string name="desktop_permission">Autorizza Fermata in Shizuku sul telefono e riapri Fermata Desktop.</string>
+    <string name="desktop_failed">Impossibile aprire il desktop sullo schermo dell’auto.</string>
+</resources>

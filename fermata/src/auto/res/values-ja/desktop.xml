@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_start_shizuku">スマートフォンで Shizuku を起動し、Fermata Desktop を開き直してください。</string>
+    <string name="desktop_permission">スマートフォンの Shizuku で Fermata を許可し、Fermata Desktop を開き直してください。</string>
+    <string name="desktop_failed">車載画面にデスクトップを表示できませんでした。</string>
+</resources>
