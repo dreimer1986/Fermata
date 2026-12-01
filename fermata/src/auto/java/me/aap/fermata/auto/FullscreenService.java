@@ -28,7 +28,6 @@ import androidx.car.app.SurfaceContainer;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
-import androidx.car.app.model.MessageTemplate;
 import androidx.car.app.model.Template;
 import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.car.app.validation.HostValidator;
@@ -231,8 +230,7 @@ public class FullscreenService extends CarAppService {
 		@Override
 		public Template onGetTemplate() {
 			if (error) {
-				return new MessageTemplate.Builder(getCarContext().getString(R.string.fullscreen_display_error))
-						.setHeaderAction(Action.APP_ICON).build();
+				return RailSession.message(this, getCarContext().getString(R.string.fullscreen_display_error));
 			}
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
@@ -240,7 +238,7 @@ public class FullscreenService extends CarAppService {
 						if (ui != null) ui.back();
 					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(new ActionStrip.Builder().addAction(back).build())
+					.setActionStrip(RailSession.actions(this, new ActionStrip.Builder().addAction(back)))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

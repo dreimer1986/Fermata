@@ -730,6 +730,11 @@ public class SettingsFragment extends MainActivityFragment
 					o.store = MainActivityPrefs.get();
 					o.pref = MainActivityPrefs.AA_RAIL_HANDLE;
 				});
+				ps.addBooleanPref(o -> {
+					o.title = R.string.aa_square_corners;
+					o.store = MainActivityPrefs.get();
+					o.pref = MainActivityPrefs.AA_SQUARE_CORNERS;
+				});
 			}
 			addInterface(a, ps, MainActivityPrefs.THEME_AA, MainActivityPrefs.HIDE_BARS_AA,
 					MainActivityPrefs.FULLSCREEN_AA, MainActivityPrefs.SHOW_PG_UP_DOWN_AA,

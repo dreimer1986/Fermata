@@ -25,12 +25,12 @@ import static de.robv.android.xposed.XposedHelpers.findAndHookMethod;
 final class RailHook {
 	private static final Handler main = new Handler(Looper.getMainLooper());
 	private static final RailLayout layout = new RailLayout();
-	private static final Runnable expired = () -> update(null, false);
+	private static final Runnable expired = () -> update(null, false, false, false, false);
 	private static ProjectionRegions regions;
 
-	private static void update(ResultReceiver receiver, boolean collapsed) {
-		layout.update(receiver, collapsed);
-		if (regions != null) regions.setCollapsed(receiver != null && collapsed);
+	private static void update(ResultReceiver receiver, boolean collapsed, boolean fully, boolean square, boolean inAppControl) {
+		layout.update(inAppControl ? null : receiver, collapsed);
+		if (regions != null) regions.setAppearance(receiver != null && collapsed, fully, square);
 	}
 
 	static void install() {
@@ -44,6 +44,12 @@ final class RailHook {
 					regions = ProjectionRegions.forHost(app.getClassLoader(), version);
 					if (regions == null) return;
 					var controller = regions;
+					XposedBridge.hookMethod(controller.cornerRadius, new XC_MethodHook() {
+						@Override
+						protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+							if (controller.squareWindow(param.thisObject, param.args[0])) param.setResult(0);
+						}
+					});
 					XposedBridge.hookMethod(controller.rebuild, new XC_MethodHook() {
 						@Override
 						protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
@@ -65,8 +71,11 @@ final class RailHook {
 					public void onReceive(Context ctx, Intent intent) {
 						ResultReceiver toggle = intent.getParcelableExtra("toggle");
 						main.removeCallbacks(expired);
-						update(toggle, intent.getBooleanExtra("collapsed", false));
-						if (toggle != null) main.postDelayed(expired, 10000);
+						boolean square = intent.getBooleanExtra("square", false);
+						update(toggle, intent.getBooleanExtra("collapsed", false),
+								intent.getBooleanExtra("hideCompletely", false), square, intent.getBooleanExtra("inAppControl", false));
+						if (toggle != null) toggle.send(RailSession.HOST_READY, null);
+						if (toggle != null || square) main.postDelayed(expired, 10000);
 					}
 				};
 				var filter = new IntentFilter(RailSession.ACTION);

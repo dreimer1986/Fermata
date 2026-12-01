@@ -42,6 +42,7 @@ import me.aap.utils.concurrent.ReschedulableTask;
 public class MirrorActivity extends CarActivity implements SurfaceHolder.Callback {
 	private MirrorDisplay md;
 	private SurfaceContainer sc;
+	private ToolBar toolbar;
 
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
@@ -49,20 +50,26 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 		md = MirrorDisplay.get();
 		MainActivityDelegate.setTheme(this, true);
 		var s = new SurfaceView(this);
-		var tb = new ToolBar(this);
+		toolbar = new ToolBar(this);
 		var v = new FrameLayout(this) {
+			@Override
+			protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+				super.onSizeChanged(w, h, oldW, oldH);
+				post(() -> toolbar.fitToParent());
+			}
+
 			@SuppressLint("ClickableViewAccessibility")
 			@Override
 			public boolean onTouchEvent(MotionEvent e) {
 				if (sc != null) md.setSurface(sc);
-				tb.show();
+				toolbar.show();
 				return md.motionEvent(e);
 			}
 		};
 		s.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 		s.getHolder().addCallback(this);
 		v.addView(s);
-		v.addView(tb);
+		v.addView(toolbar);
 		v.setLayoutParams(new ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 		setContentView(v);
 	}
@@ -79,6 +86,7 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 	public void onResume() {
 		super.onResume();
 		RailSession.visible(this, true);
+		refreshRailButton();
 		if (sc != null) md.setSurface(sc);
 	}
 
@@ -153,7 +161,11 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 		disableAccelRotation();
 	}
 
-	private static final class ToolBar extends LinearLayout {
+	void refreshRailButton() {
+		if (toolbar != null) toolbar.updateRailButton();
+	}
+
+	private final class ToolBar extends LinearLayout {
 		private final ReschedulableTask delayedHide = new ReschedulableTask() {
 			@Override
 			protected void perform() {
@@ -163,9 +175,7 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 		private final float moveTolerance;
 		private final Animation animation;
 		private final float minX;
-		private final float maxX;
 		private final float minY;
-		private final float maxY;
 		private final int iconSize;
 		private long downTime;
 		private float downX, downY;
@@ -178,16 +188,14 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 			var pad = toPx(ctx, 5);
 			var dm = ctx.getResources().getDisplayMetrics();
 			minX = pad;
-			maxX = dm.widthPixels - pad;
 			minY = pad;
-			maxY = dm.heightPixels - pad;
 			iconSize = (int) Math.max(Math.min(dm.widthPixels, dm.heightPixels) / 8f, toPx(ctx, 20));
 			setLayoutParams(new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
 			setX(dm.widthPixels - iconSize * 2 - pad);
 			setY(pad);
 
 			var iconPad = iconSize / 4;
-			var icons = new int[]{R.drawable.home, R.drawable.back};
+			var icons = new int[]{R.drawable.home, R.drawable.back, R.drawable.aa_rail};
 			for (var icon : icons) {
 				var v = new AppCompatImageView(ctx);
 				addView(v);
@@ -200,12 +208,28 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 				v.setScaleType(ImageView.ScaleType.FIT_CENTER);
 			}
 
+			updateRailButton();
 			moveTolerance = toPx(ctx, 10);
 			animation = AnimationUtils.loadAnimation(ctx, me.aap.utils.R.anim.button_press);
 			delayedHide.schedule(5000);
 		}
 
+		void fitToParent() {
+			if (!(getParent() instanceof View parent) || parent.getWidth() == 0) return;
+			int buttons = getChildAt(2).getVisibility() == VISIBLE ? 3 : 2;
+			setX(Math.max(minX, Math.min(getX(), parent.getWidth() - minX - buttons * iconSize)));
+			setY(Math.max(minY, Math.min(getY(), parent.getHeight() - minY - iconSize)));
+		}
+
+		void updateRailButton() {
+			View button = getChildAt(2);
+			button.setContentDescription(getContext().getString(R.string.aa_rail_toggle));
+			button.setVisibility(RailSession.controlAvailable() ? VISIBLE : GONE);
+			fitToParent();
+		}
+
 		void show() {
+			updateRailButton();
 			setVisibility(VISIBLE);
 			delayedHide.schedule(5000);
 		}
@@ -230,8 +254,9 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 					}
 					int w = getWidth();
 					int h = getHeight();
-					var newX = Math.max(minX, Math.min(maxX - w, e.getRawX() - w / 2f));
-					var newY = Math.max(minY, Math.min(maxY - h, e.getRawY() - h / 2f));
+					var parent = (View) getParent();
+					var newX = Math.max(minX, Math.min(parent.getWidth() - minX - w, e.getRawX() - w / 2f));
+					var newY = Math.max(minY, Math.min(parent.getHeight() - minY - h, e.getRawY() - h / 2f));
 					animate().x(newX).y(newY).setDuration(0).start();
 					moving = true;
 					return true;
@@ -255,17 +280,20 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 		}
 
 		private int getButtonAt(float x) {
-			return (x < iconSize) ? 0 : 1;
+			int last = getChildAt(2).getVisibility() == VISIBLE ? 2 : 1;
+			return Math.max(0, Math.min((int) (x / iconSize), last));
 		}
 
 		private void handleClick(float x) {
 			if (getButtonAt(x) == 0) onHomeButtonClick();
-			else onBackButtonClick();
+			else if (getButtonAt(x) == 1) onBackButtonClick();
+			else RailSession.toggleFrom(MirrorActivity.this);
 		}
 
 		private void handleLongClick(float x) {
 			if (getButtonAt(x) == 0) homeScreen();
-			else onBackButtonClick();
+			else if (getButtonAt(x) == 1) onBackButtonClick();
+			else RailSession.toggleFrom(MirrorActivity.this);
 		}
 	}
 }

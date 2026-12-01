@@ -24,7 +24,6 @@ import androidx.car.app.SurfaceContainer;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
-import androidx.car.app.model.MessageTemplate;
 import androidx.car.app.model.Template;
 import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.car.app.validation.HostValidator;
@@ -299,8 +298,7 @@ public final class DesktopService extends CarAppService {
 		@NonNull
 		@Override
 		public Template onGetTemplate() {
-			if (message != 0) return new MessageTemplate.Builder(getCarContext().getString(message))
-					.setHeaderAction(Action.APP_ICON).build();
+			if (message != 0) return RailSession.message(this, getCarContext().getString(message));
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
 					.setOnClickListener(() -> input(IDesktopDisplay::back)).build();
@@ -312,7 +310,7 @@ public final class DesktopService extends CarAppService {
 						input(IDesktopDisplay::showLauncher);
 					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(new ActionStrip.Builder().addAction(back).addAction(apps).build())
+					.setActionStrip(RailSession.actions(this, new ActionStrip.Builder().addAction(back).addAction(apps)))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

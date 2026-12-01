@@ -9,6 +9,11 @@ import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.car.app.Screen;
+import androidx.car.app.model.Action;
+import androidx.car.app.model.ActionStrip;
+import androidx.car.app.model.CarIcon;
+import androidx.car.app.model.MessageTemplate;
+import androidx.core.graphics.drawable.IconCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
@@ -17,6 +22,7 @@ import java.util.Set;
 
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
+import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.utils.log.Log;
 
@@ -28,7 +34,48 @@ final class RailSession {
 	private static final Handler main = new Handler(Looper.getMainLooper());
 	private static final Set<Object> screens = new HashSet<>();
 	private static ResultReceiver toggle;
-	private static boolean collapsed;
+	private static boolean collapsed, hideCompletely, hostReady, squarePublished;
+	static final int HOST_READY = 2;
+
+	static MessageTemplate message(Screen screen, String text) {
+		var builder = new MessageTemplate.Builder(text).setHeaderAction(Action.APP_ICON);
+		Action action = railAction(screen);
+		if (action != null) builder.addAction(new Action.Builder(action)
+				.setTitle(screen.getCarContext().getString(R.string.aa_rail_toggle)).build());
+		return builder.build();
+	}
+
+	static boolean controlAvailable() {
+		return hostReady && toggle != null && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_RAIL_HANDLE);
+	}
+
+	static boolean toggleFrom(Object screen) {
+		if (!controlAvailable() || !screens.contains(screen)) return false;
+		setCollapsed(!collapsed, !collapsed);
+		return true;
+	}
+
+	private static Action railAction(Screen screen) {
+		if (!controlAvailable()) return null;
+		return new Action.Builder().setIcon(new CarIcon.Builder(IconCompat.createWithResource(
+				screen.getCarContext(), R.drawable.aa_rail)).build())
+				.setOnClickListener(() -> toggleFrom(screen)).build();
+	}
+
+	static ActionStrip actions(Screen screen, ActionStrip.Builder builder) {
+		Action action = railAction(screen);
+		if (action != null) builder.addAction(action);
+		return builder.build();
+	}
+
+	private static void setCollapsed(boolean hide, boolean fully) {
+		collapsed = hide;
+		hideCompletely = fully;
+		relayoutUntil = hide ? SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS : 0;
+		Log.i("AA rail: requested collapsed=", hide, ", fully hidden=", fully);
+		publish();
+	}
+
 	// AA can pause and recreate the projection screen while applying the resized bounds.
 	private static final long RELAYOUT_GRACE_MS = 2500;
 	private static long relayoutUntil;
@@ -55,15 +102,23 @@ final class RailSession {
 
 	private static void publish() {
 		main.removeCallbacks(heartbeat);
+		boolean template = false;
+		for (Object screen : screens) if (screen instanceof Screen) template = true;
+		boolean square = template && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_SQUARE_CORNERS);
 		boolean active = !screens.isEmpty() && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_RAIL_HANDLE);
-		if (screens.isEmpty() && collapsed && SystemClock.uptimeMillis() < relayoutUntil) {
+		if (square && !squarePublished) relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
+		if (screens.isEmpty() && (collapsed || squarePublished) && SystemClock.uptimeMillis() < relayoutUntil) {
 			Log.i("AA rail: waiting for screen after relayout");
 			main.postAtTime(heartbeat, relayoutUntil);
 			return;
 		}
+		squarePublished = square;
+
 		if (!active) {
+			hostReady = false;
+			hideCompletely = false;
 			if (collapsed) Log.i("AA rail: restoring on session exit");
-			relayoutUntil = 0;
+			if (!square) relayoutUntil = 0;
 			collapsed = false;
 			toggle = null;
 		} else if (toggle == null) {
@@ -71,14 +126,22 @@ final class RailSession {
 				@Override
 				protected void onReceiveResult(int result, Bundle unused) {
 					if (toggle != this) return;
-					collapsed = result == 1;
-					relayoutUntil = collapsed ? SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS : 0;
-					Log.i("AA rail: requested collapsed=", collapsed);
-					publish();
+					if (result == HOST_READY) {
+						if (hostReady) return;
+						hostReady = true;
+						publish();
+						for (Object screen : screens) {
+							if (screen instanceof Screen s) s.invalidate();
+							else if (screen instanceof MirrorActivity m) m.refreshRailButton();
+						}
+					} else if (result == 0 || result == 1) {
+						setCollapsed(result == 1, false);
+					}
 				}
 			};
 		}
 		FermataApplication.get().sendBroadcast(new Intent(ACTION).setPackage(HOST)
+				.putExtra("inAppControl", hostReady).putExtra("square", square).putExtra("hideCompletely", hideCompletely)
 				.putExtra("toggle", toggle).putExtra("collapsed", collapsed));
 		if (!screens.isEmpty()) main.postDelayed(heartbeat, 4000);
 	}

@@ -10,11 +10,18 @@ import android.view.ViewGroup;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 /** AA measures its display model off-window, then snapshots the results for projection. */
 final class ProjectionRegions {
-	final Method rebuild, disconnect;
+	final Method rebuild, disconnect, cornerRadius;
+	private final Set<Object> appWindows;
+	private boolean hideCompletely, square;
+	synchronized boolean squareWindow(Object host, Object window) throws IllegalAccessException {
+		return square && primary.equals(displayId.get(host)) && appWindows.contains(window);
+	}
 	private final Method requestRelayout;
 	private final Field root, displayId;
 	private final Object primary;
@@ -26,14 +33,18 @@ final class ProjectionRegions {
 
 	static ProjectionRegions forHost(ClassLoader loader, int version) throws ReflectiveOperationException {
 		return switch (version) {
-			case 177663684 -> new ProjectionRegions(loader.loadClass("nxj"), "z", "L", "dz");
-			case 182664604 -> new ProjectionRegions(loader.loadClass("owh"), "A", "N", "dz");
-			case 183164844 -> new ProjectionRegions(loader.loadClass("peo"), "B", "O", "dw");
+			case 177663684 -> new ProjectionRegions(loader.loadClass("nxj"), loader.loadClass("nxi"), "z", "L", "dz");
+			case 182664604 -> new ProjectionRegions(loader.loadClass("owh"), loader.loadClass("owg"), "A", "N", "dz");
+			case 183164844 -> new ProjectionRegions(loader.loadClass("peo"), loader.loadClass("pen"), "B", "O", "dw");
 			default -> null;
 		};
 	}
 
-	ProjectionRegions(Class<?> type, String collect, String notify, String onDisconnect) throws ReflectiveOperationException {
+	ProjectionRegions(Class<?> type, Class<?> window, String collect, String notify, String onDisconnect) throws ReflectiveOperationException {
+		cornerRadius = type.getMethod("e", window);
+		appWindows = new HashSet<>();
+		// Activity, immersive, map, map compat and activity compat in the supported layouts.
+		for (String field : new String[]{"a", "d", "s", "t", "u"}) appWindows.add(window.getField(field).get(null));
 		root = type.getField("n");
 		displayId = type.getField("o");
 		primary = displayId.getType().getField("a").get(null);
@@ -82,7 +93,7 @@ final class ProjectionRegions {
 			thickness.put(v, original);
 		}
 		int grip = Math.round(model.getResources().getDisplayMetrics().density * 20);
-		int target = collapsed ? Math.min(grip, Math.abs(original)) : Math.abs(original);
+		int target = collapsed ? (hideCompletely ? 0 : Math.min(grip, Math.abs(original))) : Math.abs(original);
 		if (!collapsed) thickness.remove(v);
 		if (original > 0) {
 			if (lp.width == target) return false;
@@ -95,8 +106,10 @@ final class ProjectionRegions {
 		return true;
 	}
 
-	synchronized void setCollapsed(boolean hide) {
-		if (collapsed == hide) return;
+	synchronized void setAppearance(boolean hide, boolean fully, boolean squared) {
+		if (collapsed == hide && hideCompletely == fully && square == squared) return;
+		hideCompletely = fully;
+		square = squared;
 		collapsed = hide;
 		Object current = owner.get();
 		if (current != null) handler.post(() -> refresh(current, hide));
