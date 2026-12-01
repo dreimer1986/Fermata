@@ -240,7 +240,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		FermataServiceUiBinder b = getMediaServiceBinder();
 		Context ctx = a.getContext();
 		b.getMediaSessionCallback().getSession().setSessionActivity(
-				PendingIntent.getActivity(ctx, 0, new Intent(ctx, a.getClass()), FLAG_IMMUTABLE));
+				PendingIntent.getActivity(ctx, 0, new Intent(ctx, a instanceof Activity ? a.getClass() : MainActivity.class), FLAG_IMMUTABLE));
 		b.getMediaSessionCallback().addAssistant(this, isCarActivityNotMirror() ? 0 : 1);
 		if (b.getCurrentItem() == null) b.getMediaSessionCallback().onPrepare();
 		init();
@@ -378,6 +378,11 @@ public class MainActivityDelegate extends ActivityDelegate
 			outState.putInt("navId", getActiveNavItemId());
 			outState.putInt("fragmentId", getActiveFragmentId());
 		}
+	}
+
+	public void restart() {
+		finish();
+		getHandler().postDelayed(() -> System.exit(0), 500);
 	}
 
 	public void recreate() {

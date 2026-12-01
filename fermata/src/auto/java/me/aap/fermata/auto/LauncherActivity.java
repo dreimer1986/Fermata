@@ -15,6 +15,7 @@ import static me.aap.utils.ui.UiUtils.toPx;
 import static me.aap.utils.ui.activity.ActivityDelegate.FULLSCREEN_FLAGS;
 
 import android.annotation.SuppressLint;
+import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -94,13 +95,14 @@ public class LauncherActivity extends AppCompatActivity {
 		var v = new AppListView(this);
 		setContentView(v);
 		var w = getWindow();
-		w.addFlags(
+		if (!isDesktop()) w.addFlags(
 				FLAG_KEEP_SCREEN_ON | FLAG_TURN_SCREEN_ON | FLAG_DISMISS_KEYGUARD | FLAG_SHOW_WHEN_LOCKED);
 		w.getDecorView().setSystemUiVisibility(FULLSCREEN_FLAGS);
 		getOnBackPressedDispatcher().addCallback(new OnBackPressedCallback(true) {
 			@Override
 			public void handleOnBackPressed() {
 				if (v.selectApps != null) v.selectApps();
+				else if (isDesktop()) finish();
 			}
 		});
 		FermataApplication.get().getHandler()
@@ -116,24 +118,29 @@ public class LauncherActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		super.onResume();
-		activeInstance = this;
+		if (!isDesktop()) activeInstance = this;
 		setRequestedOrientation();
 	}
 
 	@Override
 	protected void onPause() {
 		super.onPause();
-		activeInstance = null;
+		if (activeInstance == this) activeInstance = null;
+	}
+
+	boolean isDesktop() {
+		return false;
 	}
 
 	private void setRequestedOrientation() {
+		if (isDesktop()) return;
 		var land = FermataApplication.get().isMirroringLandscape();
 		setRequestedOrientation(
 				land ? SCREEN_ORIENTATION_SENSOR_LANDSCAPE :
 						SCREEN_ORIENTATION_SENSOR_PORTRAIT);
 	}
 
-	private static final class AppListView extends RecyclerView {
+	private final class AppListView extends RecyclerView {
 		private final List<AppInfo> apps;
 		private SelectAppInfo[] selectApps;
 		private final Animation animation;
@@ -412,7 +419,8 @@ public class LauncherActivity extends AppCompatActivity {
 				icon.startAnimation(animation);
 
 				if (appInfo.equals(AppInfo.EXIT)) {
-					MirrorDisplay.close();
+					if (isDesktop()) finish();
+					else MirrorDisplay.close();
 				} else if (appInfo.equals(AppInfo.ADD)) {
 					var pm = getContext().getPackageManager();
 					var allApps = loadAllAppList(pm);
@@ -434,9 +442,15 @@ public class LauncherActivity extends AppCompatActivity {
 						intent.addCategory(Intent.CATEGORY_LAUNCHER);
 						intent.setClassName(appInfo.pkg, appInfo.name);
 						intent.setFlags(FLAG_ACTIVITY_NEW_TASK);
-						intent.putExtra(INTENT_EXTRA_MODE, FermataApplication.get().getMirroringMode());
-						getContext().startActivity(intent);
-						MirrorDisplay.disableAccelRotation();
+						if (isDesktop()) {
+							var options = ActivityOptions.makeBasic();
+							options.setLaunchDisplayId(getWindowManager().getDefaultDisplay().getDisplayId());
+							startActivity(intent, options.toBundle());
+						} else {
+							intent.putExtra(INTENT_EXTRA_MODE, FermataApplication.get().getMirroringMode());
+							startActivity(intent);
+							MirrorDisplay.disableAccelRotation();
+						}
 					} catch (Exception err) {
 						Toast.makeText(getContext().getApplicationContext(), err.getLocalizedMessage(), Toast.LENGTH_LONG).show();
 					}

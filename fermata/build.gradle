@@ -55,6 +55,8 @@ android {
         }
     }
 
+    buildFeatures { aidl = true }
+
     flavorDimensions += "version"
 
     productFlavors {
@@ -115,5 +117,7 @@ dependencies {
     implementation libs.firebaseEncodersJson
     implementation libs.firebaseEncoders
     implementation libs.javaxInject
+    autoImplementation libs.shizukuApi
+    autoImplementation libs.shizukuProvider
     autoImplementation libs.androidxCarApp
 }
