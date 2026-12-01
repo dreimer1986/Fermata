@@ -82,6 +82,7 @@ public class MirrorServiceFS extends CarAppService {
 
 		MirrorScreen(@NonNull CarContext ctx) {
 			super(ctx);
+			RailSession.observe(this);
 			ctx.getCarService(AppManager.class).setSurfaceCallback(this);
 			Log.i("MirrorScreen created. API level: ", ctx.getCarAppApiLevel());
 		}

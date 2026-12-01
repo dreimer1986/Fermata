@@ -725,6 +725,11 @@ public class SettingsFragment extends MainActivityFragment
 					o.store = MainActivityPrefs.get();
 					o.pref = MainActivityPrefs.MIRROR_DIM_DISPLAY;
 				});
+				ps.addBooleanPref(o -> {
+					o.title = R.string.aa_rail_handle;
+					o.store = MainActivityPrefs.get();
+					o.pref = MainActivityPrefs.AA_RAIL_HANDLE;
+				});
 			}
 			addInterface(a, ps, MainActivityPrefs.THEME_AA, MainActivityPrefs.HIDE_BARS_AA,
 					MainActivityPrefs.FULLSCREEN_AA, MainActivityPrefs.SHOW_PG_UP_DOWN_AA,

@@ -95,6 +95,7 @@ public final class DesktopService extends CarAppService {
 
 		DesktopScreen(CarContext ctx) {
 			super(ctx);
+			RailSession.observe(this);
 			args = new Shizuku.UserServiceArgs(new ComponentName(ctx, DesktopDisplay.class))
 					.daemon(false).tag(UUID.randomUUID().toString()).processNameSuffix("desktop");
 			getLifecycle().addObserver(this);

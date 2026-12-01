@@ -71,17 +71,20 @@ public class MirrorActivity extends CarActivity implements SurfaceHolder.Callbac
 	public void onDestroy() {
 		md.release();
 		md = null;
+		RailSession.visible(this, false);
 		super.onDestroy();
 	}
 
 	@Override
 	public void onResume() {
 		super.onResume();
+		RailSession.visible(this, true);
 		if (sc != null) md.setSurface(sc);
 	}
 
 	@Override
 	public void onPause() {
+		RailSession.visible(this, false);
 		super.onPause();
 		if (MirrorServiceFS.sc != null) md.setSurface(MirrorServiceFS.sc);
 	}

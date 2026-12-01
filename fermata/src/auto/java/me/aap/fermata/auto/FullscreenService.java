@@ -71,6 +71,7 @@ public class FullscreenService extends CarAppService {
 
 		AppScreen(CarContext context) {
 			super(context);
+			RailSession.observe(this);
 			getLifecycle().addObserver(this);
 			context.getCarService(AppManager.class).setSurfaceCallback(this);
 		}
