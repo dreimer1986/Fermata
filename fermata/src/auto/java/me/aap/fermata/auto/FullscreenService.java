@@ -11,6 +11,7 @@ import android.hardware.display.VirtualDisplay;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
@@ -140,7 +141,20 @@ public class FullscreenService extends CarAppService {
 
 		private void openUi() {
 			var ctx = getCarContext();
-			var window = new Presentation(ctx.getApplicationContext(), display.getDisplay());
+			var window = new Presentation(ctx.getApplicationContext(), display.getDisplay()) {
+				@Override
+				public void onDisplayChanged() {
+					super.onDisplayChanged();
+					// Before Android 12 Presentation cancels itself after this callback
+					// when its resources still describe the previous display size.
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return;
+					var metrics = new DisplayMetrics();
+					getDisplay().getMetrics(metrics);
+					var config = ctx.getApplicationContext().createDisplayContext(getDisplay())
+							.getResources().getConfiguration();
+					getResources().updateConfiguration(config, metrics);
+				}
+			};
 			ui = new FullscreenUi(ctx, window, ctx::finishCarApp, this::restartUi);
 			ui.open(this::failed);
 		}
