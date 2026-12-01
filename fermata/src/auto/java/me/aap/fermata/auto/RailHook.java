@@ -81,7 +81,11 @@ final class RailHook {
 				var filter = new IntentFilter(RailSession.ACTION);
 				if (Build.VERSION.SDK_INT >= 33)
 					app.registerReceiver(receiver, filter, RailSession.PERMISSION, main, Context.RECEIVER_EXPORTED);
-				else app.registerReceiver(receiver, filter, RailSession.PERMISSION, main);
+				else {
+					// Older Android versions use the sender signature permission for cross-app delivery.
+					//noinspection UnspecifiedRegisterReceiverFlag
+					app.registerReceiver(receiver, filter, RailSession.PERMISSION, main);
+				}
 			}
 		});
 		findAndHookMethod(LayoutInflater.class, "inflate", int.class, ViewGroup.class, boolean.class,

@@ -48,6 +48,8 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 				int flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC |
 						DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY |
 						DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION | TRUSTED_DISPLAY | DESTROY_CONTENT_ON_REMOVAL;
+				// The Shizuku shell service uses privileged display flags outside the SDK flag list.
+				//noinspection WrongConstant
 				display = shell.getSystemService(DisplayManager.class)
 						.createVirtualDisplay("Fermata Desktop", w, h, dpi, next, flags);
 				if (display == null) throw new IllegalStateException("No desktop display");
