@@ -87,7 +87,7 @@ public final class DesktopService extends CarAppService {
 		private boolean bound, closed;
 		private float anchorX = -1, x, y;
 		private int width, height;
-		private boolean dragging, pickStart;
+		private boolean dragging;
 		private PowerManager.WakeLock wakeLock;
 		private final me.aap.fermata.MirrorBrightness brightness = new me.aap.fermata.MirrorBrightness();
 		private final Runnable endScroll = () -> finishGesture(MotionEvent.ACTION_UP);
@@ -193,16 +193,8 @@ public final class DesktopService extends CarAppService {
 		@Override
 		public void onClick(float px, float py) {
 			anchorX = px;
-			if (pickStart) {
-				pickStart = false;
-				beginGesture(px, py);
-				main.postDelayed(endScroll, 5000);
-			} else if (dragging) {
-				move(px, py);
-				finishGesture(MotionEvent.ACTION_UP);
-			} else {
-				input(service -> service.tap(px, py));
-			}
+			finishGesture(MotionEvent.ACTION_UP);
+			input(service -> service.tap(px, py));
 		}
 
 		private void beginGesture(float px, float py) {
@@ -229,7 +221,7 @@ public final class DesktopService extends CarAppService {
 
 		@Override
 		public void onScroll(float dx, float dy) {
-			if (pickStart || width <= 0 || height <= 0 || remote == null) return;
+			if (width <= 0 || height <= 0 || remote == null) return;
 			if (!dragging) {
 				beginGesture(anchorX < 0 ? width / 2f : anchorX, height / 2f);
 				// Some hosts deliver an entire swipe in a single delta.
@@ -263,7 +255,6 @@ public final class DesktopService extends CarAppService {
 
 		private void detach(boolean ending) {
 			finishGesture(MotionEvent.ACTION_CANCEL);
-			pickStart = false;
 			width = height = 0;
 			anchorX = -1;
 			release(pending);
@@ -316,20 +307,11 @@ public final class DesktopService extends CarAppService {
 					IconCompat.createWithResource(getCarContext(), R.drawable.home)).build())
 					.setOnClickListener(() -> {
 						finishGesture(MotionEvent.ACTION_CANCEL);
-						pickStart = false;
 						anchorX = -1;
 						input(IDesktopDisplay::showLauncher);
 					}).build();
-			var drag = new Action.Builder().setIcon(new CarIcon.Builder(
-					IconCompat.createWithResource(getCarContext(), R.drawable.cursor)).build()).setTitle(getCarContext().getString(R.string.desktop_drag))
-					.setOnClickListener(() -> {
-						finishGesture(MotionEvent.ACTION_CANCEL);
-						pickStart = true;
-						androidx.car.app.CarToast.makeText(getCarContext(), R.string.desktop_drag_hint,
-								androidx.car.app.CarToast.LENGTH_SHORT).show();
-					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(new ActionStrip.Builder().addAction(back).addAction(apps).addAction(drag).build())
+					.setActionStrip(new ActionStrip.Builder().addAction(back).addAction(apps).build())
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

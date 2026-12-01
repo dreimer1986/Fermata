@@ -3,6 +3,4 @@
     <string name="desktop_start_shizuku">Starte Shizuku auf dem Telefon und öffne Fermata Desktop erneut.</string>
     <string name="desktop_permission">Erlaube Fermata in Shizuku auf dem Telefon und öffne Fermata Desktop erneut.</string>
     <string name="desktop_failed">Der Desktop konnte auf dem Fahrzeugdisplay nicht geöffnet werden.</string>
-    <string name="desktop_drag">Ziehen</string>
-    <string name="desktop_drag_hint">Startpunkt antippen, dann wischen oder das Ziel antippen.</string>
 </resources>

@@ -4,6 +4,4 @@
     <string name="desktop_start_shizuku">Start Shizuku on the phone, then reopen Fermata Desktop.</string>
     <string name="desktop_permission">Allow Fermata in Shizuku on the phone, then reopen Fermata Desktop.</string>
     <string name="desktop_failed">Could not open the desktop on the car display.</string>
-    <string name="desktop_drag">Drag</string>
-    <string name="desktop_drag_hint">Tap the starting point, then swipe or tap the destination.</string>
 </resources>
