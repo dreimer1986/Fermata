@@ -40,7 +40,6 @@ public interface MainActivityPrefs
 	Pref<BooleanSupplier> AA_SQUARE_CORNERS = Pref.b("AA_SQUARE_CORNERS", false);
 	Pref<BooleanSupplier> AA_RAIL_HANDLE = Pref.b("AA_RAIL_HANDLE", true);
 	Pref<BooleanSupplier> MIRROR_DIM_DISPLAY = Pref.b("MIRROR_DIM_DISPLAY", false);
-	Pref<BooleanSupplier> MIRROR_KEEP_DISPLAY = Pref.b("MIRROR_KEEP_DISPLAY", false);
 	Pref<IntSupplier> THEME_MAIN = Pref.i("THEME_MAIN", THEME_CLASSIC);
 	Pref<BooleanSupplier> HIDE_BARS = Pref.b("HIDE_BARS", false);
 	Pref<BooleanSupplier> FULLSCREEN = Pref.b("FULLSCREEN", false);

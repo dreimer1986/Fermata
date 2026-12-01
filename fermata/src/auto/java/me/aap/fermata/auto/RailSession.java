@@ -82,6 +82,11 @@ final class RailSession {
 	private static final Runnable heartbeat = RailSession::publish;
 
 	static void observe(Screen screen) {
+		observe(screen, false);
+	}
+
+	static void observe(Screen screen, boolean editor) {
+		if (editor) relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
 		screen.getLifecycle().addObserver(new DefaultLifecycleObserver() {
 			@Override
 			public void onResume(@NonNull LifecycleOwner owner) {
@@ -90,6 +95,7 @@ final class RailSession {
 
 			@Override
 			public void onPause(@NonNull LifecycleOwner owner) {
+				if (editor) relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
 				visible(screen, false);
 			}
 		});

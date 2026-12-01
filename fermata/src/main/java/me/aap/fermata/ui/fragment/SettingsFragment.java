@@ -716,11 +716,6 @@ public class SettingsFragment extends MainActivityFragment
 					o.onClick = () -> chooseMirrorStartApp(a.getContext());
 				});
 				ps.addBooleanPref(o -> {
-					o.title = R.string.mirror_keep_display;
-					o.store = MainActivityPrefs.get();
-					o.pref = MainActivityPrefs.MIRROR_KEEP_DISPLAY;
-				});
-				ps.addBooleanPref(o -> {
 					o.title = R.string.mirror_dim_display;
 					o.store = MainActivityPrefs.get();
 					o.pref = MainActivityPrefs.MIRROR_DIM_DISPLAY;

@@ -213,6 +213,7 @@ final class FullscreenUi extends ContextThemeWrapper implements FermataActivity 
 						.setShowKeyboardByDefault(true).build();
 			}
 		};
+		RailSession.observe(keyboard, true);
 		car.getCarService(ScreenManager.class).pushForResult(keyboard, result -> {
 			keyboard = null;
 			if (!closed && result instanceof String text) {

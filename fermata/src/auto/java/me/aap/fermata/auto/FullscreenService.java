@@ -82,7 +82,8 @@ public class FullscreenService extends CarAppService {
 			int width = container.getWidth(), height = container.getHeight(), dpi = container.getDpi();
 			try {
 				if (width <= 0 || height <= 0 || dpi <= 0 || !next.isValid()) return;
-				if (error) return;
+				boolean recovering = error;
+				error = false;
 				if (display == null) {
 					var ctx = getCarContext();
 					display = ctx.getSystemService(DisplayManager.class).createVirtualDisplay(
@@ -99,6 +100,12 @@ public class FullscreenService extends CarAppService {
 				surface = next;
 				centerX = width / 2f;
 				centerY = height / 2f;
+				if (ui != null) {
+					View root = ui.getWindow().getDecorView();
+					root.requestLayout();
+					root.postInvalidateOnAnimation();
+				}
+				if (recovering) invalidate();
 			} catch (RuntimeException ex) {
 				failed(ex);
 			} finally {
@@ -108,14 +115,12 @@ public class FullscreenService extends CarAppService {
 
 		@Override
 		public void onSurfaceDestroyed(@NonNull SurfaceContainer container) {
-			if (display != null && ui != null && ui.isInputActive()) {
-				endGesture(MotionEvent.ACTION_CANCEL);
-				display.setSurface(null);
-				if (surface != null) surface.release();
-				surface = null;
-			} else {
-				releaseDisplay();
-			}
+			// A replacement surface belongs to the same car screen, including during
+			// a rail resize. Retain the presentation, fragment and WebView until onDestroy.
+			endGesture(MotionEvent.ACTION_CANCEL);
+			if (display != null) display.setSurface(null);
+			if (surface != null) surface.release();
+			surface = null;
 			var retired = container.getSurface();
 			if (retired != null) retired.release();
 		}
