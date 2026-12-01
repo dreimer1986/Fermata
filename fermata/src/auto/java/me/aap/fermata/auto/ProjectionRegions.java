@@ -26,19 +26,20 @@ final class ProjectionRegions {
 
 	static ProjectionRegions forHost(ClassLoader loader, int version) throws ReflectiveOperationException {
 		return switch (version) {
-			case 177663684 -> new ProjectionRegions(loader.loadClass("nxj"), "z", "L");
-			case 182664604 -> new ProjectionRegions(loader.loadClass("owh"), "A", "N");
+			case 177663684 -> new ProjectionRegions(loader.loadClass("nxj"), "z", "L", "dz");
+			case 182664604 -> new ProjectionRegions(loader.loadClass("owh"), "A", "N", "dz");
+			case 183164844 -> new ProjectionRegions(loader.loadClass("peo"), "B", "O", "dw");
 			default -> null;
 		};
 	}
 
-	ProjectionRegions(Class<?> type, String collect, String notify) throws ReflectiveOperationException {
+	ProjectionRegions(Class<?> type, String collect, String notify, String onDisconnect) throws ReflectiveOperationException {
 		root = type.getField("n");
 		displayId = type.getField("o");
 		primary = displayId.getType().getField("a").get(null);
 		rebuild = type.getMethod(collect, Rect.class);
 		requestRelayout = type.getMethod(notify);
-		disconnect = type.getMethod("dz");
+		disconnect = type.getMethod(onDisconnect);
 	}
 
 	synchronized void beforeRebuild(Object next, Rect currentInsets) throws IllegalAccessException {
