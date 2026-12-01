@@ -12,7 +12,6 @@ import static android.os.Build.VERSION.SDK_INT;
 import static android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP;
 import static android.os.SystemClock.uptimeMillis;
 import static android.provider.Settings.System.ACCELEROMETER_ROTATION;
-import static android.provider.Settings.System.SCREEN_BRIGHTNESS;
 import static android.provider.Settings.System.USER_ROTATION;
 import static android.view.Surface.ROTATION_0;
 import static android.view.Surface.ROTATION_270;
@@ -41,7 +40,6 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.AudioManager;
 import android.media.projection.MediaProjection;
-import android.os.Build;
 import android.os.Build.VERSION_CODES;
 import android.os.PowerManager;
 import android.os.PowerManager.WakeLock;
@@ -69,7 +67,7 @@ import java.lang.ref.WeakReference;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivity;
-import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.MirrorBrightness;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.async.Completed;
 import me.aap.utils.async.FutureSupplier;
@@ -89,7 +87,7 @@ public class MirrorDisplay {
 	private final AudioFocusRequestCompat audioFocusReq;
 	private WakeLock wakeLock;
 	private static int accel = -1;
-	private int brightness = -1;
+	private final MirrorBrightness brightness = new MirrorBrightness();
 	private int refCounter;
 	private FutureSupplier<Session> session = Completed.cancelled();
 	private SurfaceContainer sc;
@@ -260,20 +258,6 @@ public class MirrorDisplay {
 		accel = -1;
 	}
 
-	private void dimScreen(Context ctx) {
-		if (MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.MIRROR_KEEP_DISPLAY)) return;
-		if (brightness == -1) {
-			var br = Settings.System.getInt(ctx.getContentResolver(), SCREEN_BRIGHTNESS, -1);
-			brightness = (br > 0) ? br : 200;
-		}
-		setBrightness(ctx, 1);
-		if (!Build.MANUFACTURER.equalsIgnoreCase("Xiaomi")) setBrightness(ctx, 0);
-	}
-
-	private void restoreBrightness(Context ctx) {
-		if (brightness > 0) setBrightness(ctx, brightness);
-	}
-
 	@Override
 	protected void finalize() {
 		if ((ref == null) || (ref.get() == null) || (ref.get() == this)) {
@@ -291,7 +275,7 @@ public class MirrorDisplay {
 			return;
 		}
 
-		dimScreen(app);
+		brightness.dim(app);
 		disableAccelRotation(app);
 
 		var pmg = (PowerManager) app.getSystemService(POWER_SERVICE);
@@ -343,7 +327,7 @@ public class MirrorDisplay {
 			wakeLock = null;
 		}
 		setMirroringMode(app, 0);
-		restoreBrightness(app);
+		brightness.release(app);
 		restoreAccelRotation(app);
 		ProjectionService.stop();
 
@@ -507,14 +491,6 @@ public class MirrorDisplay {
 		app.startActivity(intent);
 	}
 
-	private static void setBrightness(Context ctx, int br) {
-		try {
-			Settings.System.putInt(ctx.getContentResolver(), SCREEN_BRIGHTNESS, br);
-		} catch (SecurityException ex) {
-			Log.e(ex, "Failed to change SCREEN_BRIGHTNESS");
-		}
-	}
-
 	private static final class Session extends MediaProjection.Callback {
 		final MediaProjection mp;
 		final VirtualDisplay vd;
@@ -576,7 +552,7 @@ public class MirrorDisplay {
 			@Override
 			protected void perform() {
 				var ctx = getContext();
-				dimScreen(ctx);
+				brightness.dim(ctx);
 				disableAccelRotation(ctx);
 			}
 		};
@@ -592,7 +568,7 @@ public class MirrorDisplay {
 			Log.d("Temporary restoring brightness and rotation due to event ", event);
 			dimAndRotate.schedule(30000);
 			var ctx = getContext();
-			restoreBrightness(ctx);
+			brightness.release(ctx);
 			restoreAccelRotation(ctx);
 			return false;
 		}

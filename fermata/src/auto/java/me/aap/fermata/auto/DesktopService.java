@@ -89,6 +89,7 @@ public final class DesktopService extends CarAppService {
 		private int width, height;
 		private boolean dragging, pickStart;
 		private PowerManager.WakeLock wakeLock;
+		private final me.aap.fermata.MirrorBrightness brightness = new me.aap.fermata.MirrorBrightness();
 		private final Runnable endScroll = () -> finishGesture(MotionEvent.ACTION_UP);
 		private int message = R.string.desktop_start_shizuku;
 
@@ -180,7 +181,9 @@ public final class DesktopService extends CarAppService {
 		}
 
 		private void keepDisplayOn() {
-			if (closed || wakeLock != null ||
+			if (closed) return;
+			brightness.dim(getCarContext());
+			if (wakeLock != null ||
 					!MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.MIRROR_KEEP_DISPLAY)) return;
 			var power = getCarContext().getSystemService(PowerManager.class);
 			wakeLock = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "Fermata:Desktop");
@@ -289,6 +292,7 @@ public final class DesktopService extends CarAppService {
 			Shizuku.removeRequestPermissionResultListener(onPermission);
 			getCarContext().getCarService(AppManager.class).setSurfaceCallback(null);
 			detach(true);
+			brightness.release(getCarContext());
 			if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
 			if (bound) calls.execute(() -> {
 				try {

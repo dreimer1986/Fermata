@@ -1061,8 +1061,9 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (toolBar != null) toolBar.setSize(getPrefs().getToolBarSizePref(this));
 		} else if (MainActivityPrefs.hasFullscreenPref(this, prefs)) {
 			setSystemUiVisibility();
-		} else if (prefs.contains(CHANGE_BRIGHTNESS)) {
-			if (getPrefs().getChangeBrightnessPref()) {
+		} else if (prefs.contains(CHANGE_BRIGHTNESS) || prefs.contains(MainActivityPrefs.MIRROR_DIM_DISPLAY)) {
+			if ((prefs.contains(CHANGE_BRIGHTNESS) && getPrefs().getChangeBrightnessPref()) ||
+					(prefs.contains(MainActivityPrefs.MIRROR_DIM_DISPLAY) && getPrefs().getBooleanPref(MainActivityPrefs.MIRROR_DIM_DISPLAY))) {
 				if (!Settings.System.canWrite(getContext())) {
 					Intent i = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS);
 					i.setData(Uri.parse("package:" + getContext().getPackageName()));
