@@ -37,8 +37,11 @@ final class RailSession {
 	private static boolean collapsed, hideCompletely, hostReady, squarePublished;
 	static final int HOST_READY = 2;
 
-	static MessageTemplate message(Screen screen, String text) {
+	static MessageTemplate message(Screen screen, String text, Runnable restart) {
 		var builder = new MessageTemplate.Builder(text).setHeaderAction(Action.APP_ICON);
+		if (restart != null) builder.addAction(new Action.Builder()
+				.setTitle(screen.getCarContext().getString(R.string.restart))
+				.setOnClickListener(restart::run).build());
 		Action action = railAction(screen);
 		if (action != null) builder.addAction(new Action.Builder(action)
 				.setTitle(screen.getCarContext().getString(R.string.aa_rail_toggle)).build());

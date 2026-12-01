@@ -235,7 +235,10 @@ public class FullscreenService extends CarAppService {
 		@Override
 		public Template onGetTemplate() {
 			if (error) {
-				return RailSession.message(this, getCarContext().getString(R.string.fullscreen_display_error));
+				return RailSession.message(this, getCarContext().getString(R.string.fullscreen_display_error), () -> {
+					error = false;
+					invalidate();
+				});
 			}
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())

@@ -120,6 +120,13 @@ public final class DesktopService extends CarAppService {
 			}
 		}
 
+		private void restartDisplay() {
+			main.removeCallbacks(retryBinding);
+			retryUsed = false;
+			if (remote != null) setMessage(0);
+			else authorize();
+		}
+
 		private void setMessage(int value) {
 			if (closed || message == value) return;
 			message = value;
@@ -319,7 +326,10 @@ public final class DesktopService extends CarAppService {
 		@NonNull
 		@Override
 		public Template onGetTemplate() {
-			if (message != 0) return RailSession.message(this, getCarContext().getString(message));
+			if (message != 0) {
+				return RailSession.message(this, getCarContext().getString(message),
+						(message == R.string.desktop_failed) ? this::restartDisplay : null);
+			}
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
 					.setOnClickListener(() -> input(IDesktopDisplay::back)).build();
