@@ -36,6 +36,8 @@ public interface MainActivityPrefs
 	int CLOCK_POS_RIGHT = 2;
 	int CLOCK_POS_CENTER = 3;
 
+	Pref<Supplier<String>> MIRROR_START_APP = Pref.s("MIRROR_START_APP", "");
+	Pref<BooleanSupplier> MIRROR_KEEP_DISPLAY = Pref.b("MIRROR_KEEP_DISPLAY", false);
 	Pref<IntSupplier> THEME_MAIN = Pref.i("THEME_MAIN", THEME_CLASSIC);
 	Pref<BooleanSupplier> HIDE_BARS = Pref.b("HIDE_BARS", false);
 	Pref<BooleanSupplier> FULLSCREEN = Pref.b("FULLSCREEN", false);

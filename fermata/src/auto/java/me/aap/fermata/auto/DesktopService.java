@@ -8,7 +8,9 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.RemoteException;
-import android.view.Surface;
+import android.os.PowerManager;
+import android.view.MotionEvent;
+import me.aap.fermata.ui.activity.MainActivityPrefs;
 
 import androidx.annotation.NonNull;
 import androidx.car.app.AppManager;
@@ -80,20 +82,19 @@ public final class DesktopService extends CarAppService {
 		private final Shizuku.OnRequestPermissionResultListener onPermission = (code, result) -> {
 			if (code == 421 && result == PackageManager.PERMISSION_GRANTED) authorize();
 		};
-		private IHomeAssistantDisplay remote;
+		private IDesktopDisplay remote;
 		private SurfaceContainer pending;
 		private boolean bound, closed;
-		private float anchorX = -1, scrollX, scrollY;
-		private final Runnable endScroll = () -> {
-			float x = anchorX, dx = scrollX, dy = scrollY;
-			scrollX = scrollY = 0;
-			if (dx != 0 || dy != 0) input(service -> service.scroll(x, dx, dy));
-		};
+		private float anchorX = -1, x, y;
+		private int width, height;
+		private boolean dragging, pickStart;
+		private PowerManager.WakeLock wakeLock;
+		private final Runnable endScroll = () -> finishGesture(MotionEvent.ACTION_UP);
 		private int message = R.string.desktop_start_shizuku;
 
 		DesktopScreen(CarContext ctx) {
 			super(ctx);
-			args = new Shizuku.UserServiceArgs(new ComponentName(ctx, HomeAssistantDisplay.class))
+			args = new Shizuku.UserServiceArgs(new ComponentName(ctx, DesktopDisplay.class))
 					.daemon(false).tag(UUID.randomUUID().toString()).processNameSuffix("desktop");
 			getLifecycle().addObserver(this);
 			ctx.getCarService(AppManager.class).setSurfaceCallback(this);
@@ -131,7 +132,7 @@ public final class DesktopService extends CarAppService {
 		@Override
 		public void onServiceConnected(ComponentName name, IBinder binder) {
 			if (closed) return;
-			remote = IHomeAssistantDisplay.Stub.asInterface(binder);
+			remote = IDesktopDisplay.Stub.asInterface(binder);
 			attachPending();
 		}
 
@@ -157,11 +158,14 @@ public final class DesktopService extends CarAppService {
 			var container = pending;
 			if (service == null || container == null) return;
 			pending = null;
+			width = container.getWidth();
+			height = container.getHeight();
 			calls.execute(() -> {
 				try {
 					var surface = container.getSurface();
 					if (surface == null || !surface.isValid()) return;
 					int id = service.attach(surface, container.getWidth(), container.getHeight(), container.getDpi());
+					main.post(this::keepDisplayOn);
 					Log.i("Fermata Desktop ", id, ": ", container.getWidth(), " x ", container.getHeight());
 				} catch (RemoteException | RuntimeException ex) {
 					main.post(() -> fail(ex));
@@ -175,22 +179,71 @@ public final class DesktopService extends CarAppService {
 			if (container != null && container.getSurface() != null) container.getSurface().release();
 		}
 
+		private void keepDisplayOn() {
+			if (closed || wakeLock != null ||
+					!MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.MIRROR_KEEP_DISPLAY)) return;
+			var power = getCarContext().getSystemService(PowerManager.class);
+			wakeLock = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "Fermata:Desktop");
+			wakeLock.acquire();
+		}
+
 		@Override
-		public void onClick(float x, float y) {
-			anchorX = x;
-			input(service -> service.tap(x, y));
+		public void onClick(float px, float py) {
+			anchorX = px;
+			if (pickStart) {
+				pickStart = false;
+				beginGesture(px, py);
+				main.postDelayed(endScroll, 5000);
+			} else if (dragging) {
+				move(px, py);
+				finishGesture(MotionEvent.ACTION_UP);
+			} else {
+				input(service -> service.tap(px, py));
+			}
+		}
+
+		private void beginGesture(float px, float py) {
+			x = px;
+			y = py;
+			dragging = true;
+			input(service -> service.touch(MotionEvent.ACTION_DOWN, px, py));
+		}
+
+		private void move(float px, float py) {
+			x = Math.max(0, Math.min(width - 1, px));
+			y = Math.max(0, Math.min(height - 1, py));
+			float nextX = x, nextY = y;
+			input(service -> service.touch(MotionEvent.ACTION_MOVE, nextX, nextY));
+		}
+
+		private void finishGesture(int action) {
+			main.removeCallbacks(endScroll);
+			if (!dragging) return;
+			dragging = false;
+			float endX = x, endY = y;
+			input(service -> service.touch(action, endX, endY));
 		}
 
 		@Override
 		public void onScroll(float dx, float dy) {
-			scrollX += dx;
-			scrollY += dy;
+			if (pickStart || width <= 0 || height <= 0 || remote == null) return;
+			if (!dragging) {
+				beginGesture(anchorX < 0 ? width / 2f : anchorX, height / 2f);
+				// Some hosts deliver an entire swipe in a single delta.
+				if (Math.max(Math.abs(dx), Math.abs(dy)) > 32) {
+					float midX = x - dx / 2, midY = y - dy / 2;
+					move(midX, midY);
+					dx /= 2;
+					dy /= 2;
+				}
+			}
+			move(x - dx, y - dy);
 			main.removeCallbacks(endScroll);
-			main.postDelayed(endScroll, 120);
+			main.postDelayed(endScroll, 180);
 		}
 
 		private interface Input {
-			void send(IHomeAssistantDisplay service) throws RemoteException;
+			void send(IDesktopDisplay service) throws RemoteException;
 		}
 
 		private void input(Input action) {
@@ -205,16 +258,18 @@ public final class DesktopService extends CarAppService {
 			});
 		}
 
-		private void detach() {
-			main.removeCallbacks(endScroll);
-			scrollX = scrollY = 0;
+		private void detach(boolean ending) {
+			finishGesture(MotionEvent.ACTION_CANCEL);
+			pickStart = false;
+			width = height = 0;
 			anchorX = -1;
 			release(pending);
 			pending = null;
 			var service = remote;
 			if (service != null) calls.execute(() -> {
 				try {
-					service.close();
+					if (ending) service.close();
+					else service.detachSurface();
 				} catch (RemoteException ex) {
 					Log.w(ex, "Desktop already disconnected");
 				}
@@ -223,7 +278,7 @@ public final class DesktopService extends CarAppService {
 
 		@Override
 		public void onSurfaceDestroyed(@NonNull SurfaceContainer container) {
-			if (!closed) detach();
+			if (!closed) detach(false);
 			release(container);
 		}
 
@@ -233,7 +288,8 @@ public final class DesktopService extends CarAppService {
 			Shizuku.removeBinderReceivedListener(onBinder);
 			Shizuku.removeRequestPermissionResultListener(onPermission);
 			getCarContext().getCarService(AppManager.class).setSurfaceCallback(null);
-			detach();
+			detach(true);
+			if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
 			if (bound) calls.execute(() -> {
 				try {
 					Shizuku.unbindUserService(args, this, true);
@@ -251,15 +307,25 @@ public final class DesktopService extends CarAppService {
 					.setHeaderAction(Action.APP_ICON).build();
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
-					.setOnClickListener(() -> input(IHomeAssistantDisplay::back)).build();
+					.setOnClickListener(() -> input(IDesktopDisplay::back)).build();
 			var apps = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.home)).build())
 					.setOnClickListener(() -> {
+						finishGesture(MotionEvent.ACTION_CANCEL);
+						pickStart = false;
 						anchorX = -1;
-						input(IHomeAssistantDisplay::showLauncher);
+						input(IDesktopDisplay::showLauncher);
+					}).build();
+			var drag = new Action.Builder().setIcon(new CarIcon.Builder(
+					IconCompat.createWithResource(getCarContext(), R.drawable.cursor)).build()).setTitle(getCarContext().getString(R.string.desktop_drag))
+					.setOnClickListener(() -> {
+						finishGesture(MotionEvent.ACTION_CANCEL);
+						pickStart = true;
+						androidx.car.app.CarToast.makeText(getCarContext(), R.string.desktop_drag_hint,
+								androidx.car.app.CarToast.LENGTH_SHORT).show();
 					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(new ActionStrip.Builder().addAction(back).addAction(apps).build())
+					.setActionStrip(new ActionStrip.Builder().addAction(back).addAction(apps).addAction(drag).build())
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

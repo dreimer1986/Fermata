@@ -1,0 +1,5 @@
+<resources>
+    <string name="mirror_start_app">Start-App für die Spiegelung</string>
+    <string name="mirror_app_picker">App-Auswahl</string>
+    <string name="mirror_keep_display">Handydisplay beim Spiegeln aktiv lassen</string>
+</resources>

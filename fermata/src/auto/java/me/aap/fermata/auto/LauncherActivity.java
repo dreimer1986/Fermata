@@ -17,6 +17,7 @@ import static me.aap.utils.ui.activity.ActivityDelegate.FULLSCREEN_FLAGS;
 import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
 import android.content.Context;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -65,6 +66,7 @@ import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.ui.view.MovableRecyclerViewAdapter;
 
 public class LauncherActivity extends AppCompatActivity {
+	static final String SESSION_START = "fermata.mirror.session_start";
 	public static final String INTENT_EXTRA_MODE = "fermata.mirror.mode";
 	private static final Pref<Supplier<String[]>> AA_LAUNCHER_APPS = Pref.sa("AA_LAUNCHER_APPS",
 			() -> new String[]{FermataApplication.get().getPackageName(), "com.android.chrome",
@@ -107,12 +109,14 @@ public class LauncherActivity extends AppCompatActivity {
 		});
 		FermataApplication.get().getHandler()
 				.postDelayed(() -> v.configure(this, getResources().getConfiguration()), 1000);
+		if (savedInstanceState == null) launchDefault(intent);
 	}
 
 	@Override
 	protected void onNewIntent(Intent intent) {
 		super.onNewIntent(intent);
 		if (INTENT_ACTION_FINISH.equals(intent.getAction())) finish();
+		else launchDefault(intent);
 	}
 
 	@Override
@@ -126,6 +130,34 @@ public class LauncherActivity extends AppCompatActivity {
 	protected void onPause() {
 		super.onPause();
 		if (activeInstance == this) activeInstance = null;
+	}
+
+	private void launchDefault(Intent intent) {
+		if (intent == null || !intent.getBooleanExtra(SESSION_START, false)) return;
+		var component = ComponentName.unflattenFromString(
+				MainActivityPrefs.get().getStringPref(MainActivityPrefs.MIRROR_START_APP));
+		if (component == null) return;
+		try {
+			launchApp(component);
+		} catch (android.content.ActivityNotFoundException | SecurityException ignored) {
+			// The selected app may have been removed or disabled. Leave the picker open.
+		}
+	}
+
+	private void launchApp(ComponentName component) {
+		var intent = new Intent(Intent.ACTION_MAIN);
+		intent.addCategory(Intent.CATEGORY_LAUNCHER);
+		intent.setComponent(component);
+		intent.setFlags(FLAG_ACTIVITY_NEW_TASK);
+		if (isDesktop()) {
+			var options = ActivityOptions.makeBasic();
+			options.setLaunchDisplayId(getWindowManager().getDefaultDisplay().getDisplayId());
+			startActivity(intent, options.toBundle());
+		} else {
+			intent.putExtra(INTENT_EXTRA_MODE, FermataApplication.get().getMirroringMode());
+			startActivity(intent);
+			MirrorDisplay.disableAccelRotation();
+		}
 	}
 
 	boolean isDesktop() {
@@ -438,19 +470,7 @@ public class LauncherActivity extends AppCompatActivity {
 					selectApps();
 				} else {
 					try {
-						var intent = new Intent(Intent.ACTION_MAIN);
-						intent.addCategory(Intent.CATEGORY_LAUNCHER);
-						intent.setClassName(appInfo.pkg, appInfo.name);
-						intent.setFlags(FLAG_ACTIVITY_NEW_TASK);
-						if (isDesktop()) {
-							var options = ActivityOptions.makeBasic();
-							options.setLaunchDisplayId(getWindowManager().getDefaultDisplay().getDisplayId());
-							startActivity(intent, options.toBundle());
-						} else {
-							intent.putExtra(INTENT_EXTRA_MODE, FermataApplication.get().getMirroringMode());
-							startActivity(intent);
-							MirrorDisplay.disableAccelRotation();
-						}
+						launchApp(new ComponentName(appInfo.pkg, appInfo.name));
 					} catch (Exception err) {
 						Toast.makeText(getContext().getApplicationContext(), err.getLocalizedMessage(), Toast.LENGTH_LONG).show();
 					}

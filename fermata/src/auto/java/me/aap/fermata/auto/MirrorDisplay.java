@@ -69,6 +69,7 @@ import java.lang.ref.WeakReference;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivity;
+import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.async.Completed;
 import me.aap.utils.async.FutureSupplier;
@@ -260,6 +261,7 @@ public class MirrorDisplay {
 	}
 
 	private void dimScreen(Context ctx) {
+		if (MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.MIRROR_KEEP_DISPLAY)) return;
 		if (brightness == -1) {
 			var br = Settings.System.getInt(ctx.getContentResolver(), SCREEN_BRIGHTNESS, -1);
 			brightness = (br > 0) ? br : 200;
@@ -337,7 +339,7 @@ public class MirrorDisplay {
 			overlay = null;
 		}
 		if (wakeLock != null) {
-			wakeLock.release();
+			if (wakeLock.isHeld()) wakeLock.release();
 			wakeLock = null;
 		}
 		setMirroringMode(app, 0);
@@ -501,6 +503,7 @@ public class MirrorDisplay {
 		intent = new Intent(app, LauncherActivity.class);
 		intent.setFlags(FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK);
 		if (mode == 0) intent.setAction(MainActivityDelegate.INTENT_ACTION_FINISH);
+		else intent.putExtra(LauncherActivity.SESSION_START, true);
 		app.startActivity(intent);
 	}
 

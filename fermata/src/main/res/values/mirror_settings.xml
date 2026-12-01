@@ -1,0 +1,5 @@
+<resources>
+    <string name="mirror_start_app">Start app for mirroring</string>
+    <string name="mirror_app_picker">App picker</string>
+    <string name="mirror_keep_display">Keep phone display on during mirroring</string>
+</resources>

@@ -8,7 +8,13 @@ import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.Binder;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.InputEvent;
+import android.view.MotionEvent;
 import android.view.Surface;
+
+import java.lang.reflect.Method;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -16,15 +22,19 @@ import java.io.InputStreamReader;
 
 // Instantiated only by the user-authorized Shizuku process. No display ID, package name
 // or command is accepted from the car host.
-public final class HomeAssistantDisplay extends IHomeAssistantDisplay.Stub {
+public final class DesktopDisplay extends IDesktopDisplay.Stub {
 	private static final int TRUSTED_DISPLAY = 1 << 10;
 	private static final int DESTROY_CONTENT_ON_REMOVAL = 1 << 8;
 	private final Context shell;
 	private VirtualDisplay display;
 	private Surface output;
 	private int width, height;
+	private long downTime;
+	private float lastX, lastY;
+	private Object inputManager;
+	private Method inject, setDisplayId;
 
-	public HomeAssistantDisplay(Context context) throws PackageManager.NameNotFoundException {
+	public DesktopDisplay(Context context) throws PackageManager.NameNotFoundException {
 		shell = context.createPackageContext("com.android.shell", 0);
 	}
 
@@ -41,7 +51,7 @@ public final class HomeAssistantDisplay extends IHomeAssistantDisplay.Stub {
 				display = shell.getSystemService(DisplayManager.class)
 						.createVirtualDisplay("Fermata Desktop", w, h, dpi, next, flags);
 				if (display == null) throw new IllegalStateException("No desktop display");
-				showLauncher();
+				openLauncher(true);
 			} else {
 				display.resize(w, h, dpi);
 				display.setSurface(next);
@@ -62,21 +72,64 @@ public final class HomeAssistantDisplay extends IHomeAssistantDisplay.Stub {
 
 	@Override
 	public synchronized void showLauncher() {
+		openLauncher(false);
+	}
+
+	private void openLauncher(boolean sessionStart) {
 		if (display == null) return;
 		var target = new ComponentName(BuildConfig.APPLICATION_ID, DesktopLauncherActivity.class.getName());
 		command("/system/bin/am", "start", "--user", "current", "--display", id(),
-				"-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", target.flattenToString());
+				"-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", target.flattenToString(),
+				"--ez", LauncherActivity.SESSION_START, Boolean.toString(sessionStart));
 	}
 
 	@Override
-	public synchronized void scroll(float anchorX, float dx, float dy) {
-		if (display == null || width < 3 || height < 3) return;
-		float x = anchorX < 0 ? width / 2f : Math.max(1, Math.min(width - 2, anchorX));
-		float y = height / 2f;
-		float endX = Math.max(1, Math.min(width - 2, x - dx));
-		float endY = Math.max(1, Math.min(height - 2, y - dy));
-		command("/system/bin/input", "touchscreen", "-d", id(), "swipe", Float.toString(x),
-				Float.toString(y), Float.toString(endX), Float.toString(endY), "200");
+	public synchronized void touch(int action, float x, float y) {
+		if (display == null || output == null || !Float.isFinite(x) || !Float.isFinite(y)) return;
+		if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_MOVE &&
+				action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) return;
+		if (action != MotionEvent.ACTION_DOWN && downTime == 0) return;
+		long identity = Binder.clearCallingIdentity();
+		try {
+			if (inject == null) {
+				// These system APIs are called in the user-authorized Shizuku service.
+				var manager = Class.forName(android.os.Build.VERSION.SDK_INT >= 34
+						? "android.hardware.input.InputManagerGlobal" : "android.hardware.input.InputManager");
+				inputManager = manager.getMethod("getInstance").invoke(null);
+				setDisplayId = InputEvent.class.getMethod("setDisplayId", int.class);
+				inject = manager.getMethod("injectInputEvent", InputEvent.class, int.class);
+			}
+			long now = SystemClock.uptimeMillis();
+			if (action == MotionEvent.ACTION_DOWN) downTime = now;
+			lastX = Math.max(0, Math.min(width - 1, x));
+			lastY = Math.max(0, Math.min(height - 1, y));
+			var event = MotionEvent.obtain(downTime, now, action, lastX, lastY, 0);
+			try {
+				event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+				setDisplayId.invoke(event, display.getDisplay().getDisplayId());
+				if (!Boolean.TRUE.equals(inject.invoke(inputManager, event, 2)))
+					throw new IllegalStateException("Desktop touch rejected");
+			} finally {
+				event.recycle();
+			}
+		} catch (ReflectiveOperationException ex) {
+			throw new IllegalStateException("Desktop touch unavailable", ex);
+		} finally {
+			if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) downTime = 0;
+			Binder.restoreCallingIdentity(identity);
+		}
+	}
+
+	@Override
+	public synchronized void detachSurface() {
+		if (display == null || output == null) return;
+		try {
+			if (downTime != 0) touch(MotionEvent.ACTION_CANCEL, lastX, lastY);
+		} finally {
+			display.setSurface(null);
+			output.release();
+			output = null;
+		}
 	}
 
 	private String id() {
@@ -116,6 +169,7 @@ public final class HomeAssistantDisplay extends IHomeAssistantDisplay.Stub {
 
 	@Override
 	public synchronized void close() {
+		downTime = 0;
 		if (display != null) display.release();
 		if (output != null) output.release();
 		display = null;
