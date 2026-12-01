@@ -93,7 +93,8 @@ final class ProjectionRegions {
 			thickness.put(v, original);
 		}
 		int grip = Math.round(model.getResources().getDisplayMetrics().density * 20);
-		int target = collapsed ? (hideCompletely ? 0 : Math.min(grip, Math.abs(original))) : Math.abs(original);
+		// The AA projection process rejects a window with zero width or height.
+		int target = collapsed ? (hideCompletely ? 1 : Math.min(grip, Math.abs(original))) : Math.abs(original);
 		if (!collapsed) thickness.remove(v);
 		if (original > 0) {
 			if (lp.width == target) return false;
