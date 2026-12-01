@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_start_shizuku">Démarrez Shizuku sur le téléphone, puis rouvrez Fermata Desktop.</string>
+    <string name="desktop_permission">Autorisez Fermata dans Shizuku sur le téléphone, puis rouvrez Fermata Desktop.</string>
+    <string name="desktop_failed">Impossible d’afficher le bureau sur l’écran du véhicule.</string>
+</resources>

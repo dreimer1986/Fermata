@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_start_shizuku">Pokrenite Shizuku na telefonu pa ponovno otvorite Fermata Desktop.</string>
+    <string name="desktop_permission">Dopustite pristup aplikaciji Fermata u aplikaciji Shizuku na telefonu pa ponovno otvorite Fermata Desktop.</string>
+    <string name="desktop_failed">Radna površina ne može se otvoriti na zaslonu automobila.</string>
+</resources>

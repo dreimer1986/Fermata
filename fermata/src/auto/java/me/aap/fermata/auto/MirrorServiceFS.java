@@ -82,6 +82,7 @@ public class MirrorServiceFS extends CarAppService {
 
 		MirrorScreen(@NonNull CarContext ctx) {
 			super(ctx);
+			RailSession.observe(this);
 			ctx.getCarService(AppManager.class).setSurfaceCallback(this);
 			Log.i("MirrorScreen created. API level: ", ctx.getCarAppApiLevel());
 		}
@@ -158,7 +159,7 @@ public class MirrorServiceFS extends CarAppService {
 							new CarIcon.Builder(createWithResource(getCarContext(), R.drawable.back)).build())
 					.setOnClickListener(MirrorActivity::onBackButtonClick).build();
 			return new NavigationTemplate.Builder().setActionStrip(
-							new ActionStrip.Builder().addAction(homeButton).addAction(backButton).build())
+							RailSession.actions(this, new ActionStrip.Builder().addAction(homeButton).addAction(backButton)))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 

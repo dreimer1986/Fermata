@@ -10,7 +10,7 @@ import android.os.Looper;
 import android.os.RemoteException;
 import android.os.PowerManager;
 import android.view.MotionEvent;
-import me.aap.fermata.ui.activity.MainActivityPrefs;
+
 
 import androidx.annotation.NonNull;
 import androidx.car.app.AppManager;
@@ -24,7 +24,6 @@ import androidx.car.app.SurfaceContainer;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
-import androidx.car.app.model.MessageTemplate;
 import androidx.car.app.model.Template;
 import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.car.app.validation.HostValidator;
@@ -84,7 +83,8 @@ public final class DesktopService extends CarAppService {
 		};
 		private IDesktopDisplay remote;
 		private SurfaceContainer pending;
-		private boolean bound, closed;
+		private boolean bound, closed, retryUsed;
+		private final Runnable retryBinding = this::authorize;
 		private float anchorX = -1, x, y;
 		private int width, height;
 		private boolean dragging;
@@ -95,6 +95,7 @@ public final class DesktopService extends CarAppService {
 
 		DesktopScreen(CarContext ctx) {
 			super(ctx);
+			RailSession.observe(this);
 			args = new Shizuku.UserServiceArgs(new ComponentName(ctx, DesktopDisplay.class))
 					.daemon(false).tag(UUID.randomUUID().toString()).processNameSuffix("desktop");
 			getLifecycle().addObserver(this);
@@ -119,6 +120,13 @@ public final class DesktopService extends CarAppService {
 			}
 		}
 
+		private void restartDisplay() {
+			main.removeCallbacks(retryBinding);
+			retryUsed = false;
+			if (remote != null) setMessage(0);
+			else authorize();
+		}
+
 		private void setMessage(int value) {
 			if (closed || message == value) return;
 			message = value;
@@ -134,13 +142,28 @@ public final class DesktopService extends CarAppService {
 		public void onServiceConnected(ComponentName name, IBinder binder) {
 			if (closed) return;
 			remote = IDesktopDisplay.Stub.asInterface(binder);
+			bound = true;
+			setMessage(0);
 			attachPending();
 		}
 
 		@Override
 		public void onServiceDisconnected(ComponentName name) {
+			if (closed) return;
 			remote = null;
+			if (bound) {
+				bound = false;
+				try {
+					Shizuku.unbindUserService(args, this, false);
+				} catch (RuntimeException ex) {
+					Log.w(ex, "Shizuku disconnected during unbind");
+				}
+			}
 			setMessage(R.string.desktop_failed);
+			if (!retryUsed) {
+				retryUsed = true;
+				main.postDelayed(retryBinding, 500);
+			}
 		}
 
 		@Override
@@ -166,10 +189,15 @@ public final class DesktopService extends CarAppService {
 					var surface = container.getSurface();
 					if (surface == null || !surface.isValid()) return;
 					int id = service.attach(surface, container.getWidth(), container.getHeight(), container.getDpi());
-					main.post(this::keepDisplayOn);
+					main.post(() -> {
+						if (closed || remote != service) return;
+						retryUsed = false;
+						setMessage(0);
+						keepDisplayOn();
+					});
 					Log.i("Fermata Desktop ", id, ": ", container.getWidth(), " x ", container.getHeight());
 				} catch (RemoteException | RuntimeException ex) {
-					main.post(() -> fail(ex));
+					main.post(() -> { if (!closed && remote == service) fail(ex); });
 				} finally {
 					release(container);
 				}
@@ -183,8 +211,7 @@ public final class DesktopService extends CarAppService {
 		private void keepDisplayOn() {
 			if (closed) return;
 			brightness.dim(getCarContext());
-			if (wakeLock != null ||
-					!MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.MIRROR_KEEP_DISPLAY)) return;
+			if (wakeLock != null) return;
 			var power = getCarContext().getSystemService(PowerManager.class);
 			wakeLock = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "Fermata:Desktop");
 			wakeLock.acquire();
@@ -248,7 +275,7 @@ public final class DesktopService extends CarAppService {
 				try {
 					action.send(service);
 				} catch (RemoteException | RuntimeException ex) {
-					main.post(() -> fail(ex));
+					main.post(() -> { if (!closed && remote == service) fail(ex); });
 				}
 			});
 		}
@@ -279,6 +306,7 @@ public final class DesktopService extends CarAppService {
 		@Override
 		public void onDestroy(@NonNull LifecycleOwner owner) {
 			closed = true;
+			main.removeCallbacks(retryBinding);
 			Shizuku.removeBinderReceivedListener(onBinder);
 			Shizuku.removeRequestPermissionResultListener(onPermission);
 			getCarContext().getCarService(AppManager.class).setSurfaceCallback(null);
@@ -298,8 +326,10 @@ public final class DesktopService extends CarAppService {
 		@NonNull
 		@Override
 		public Template onGetTemplate() {
-			if (message != 0) return new MessageTemplate.Builder(getCarContext().getString(message))
-					.setHeaderAction(Action.APP_ICON).build();
+			if (message != 0) {
+				return RailSession.message(this, getCarContext().getString(message),
+						(message == R.string.desktop_failed) ? this::restartDisplay : null);
+			}
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
 					.setOnClickListener(() -> input(IDesktopDisplay::back)).build();
@@ -311,7 +341,7 @@ public final class DesktopService extends CarAppService {
 						input(IDesktopDisplay::showLauncher);
 					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(new ActionStrip.Builder().addAction(back).addAction(apps).build())
+					.setActionStrip(RailSession.actions(this, new ActionStrip.Builder().addAction(back).addAction(apps)))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

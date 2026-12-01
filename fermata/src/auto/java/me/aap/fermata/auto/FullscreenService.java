@@ -4,6 +4,7 @@ import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_C
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION;
 import static android.os.SystemClock.uptimeMillis;
 
+import android.app.Dialog;
 import android.app.Presentation;
 import android.content.Intent;
 import android.hardware.display.DisplayManager;
@@ -28,7 +29,6 @@ import androidx.car.app.SurfaceContainer;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
-import androidx.car.app.model.MessageTemplate;
 import androidx.car.app.model.Template;
 import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.car.app.validation.HostValidator;
@@ -71,6 +71,7 @@ public class FullscreenService extends CarAppService {
 
 		AppScreen(CarContext context) {
 			super(context);
+			RailSession.observe(this);
 			getLifecycle().addObserver(this);
 			context.getCarService(AppManager.class).setSurfaceCallback(this);
 		}
@@ -82,7 +83,8 @@ public class FullscreenService extends CarAppService {
 			int width = container.getWidth(), height = container.getHeight(), dpi = container.getDpi();
 			try {
 				if (width <= 0 || height <= 0 || dpi <= 0 || !next.isValid()) return;
-				if (error) return;
+				boolean recovering = error;
+				error = false;
 				if (display == null) {
 					var ctx = getCarContext();
 					display = ctx.getSystemService(DisplayManager.class).createVirtualDisplay(
@@ -99,6 +101,12 @@ public class FullscreenService extends CarAppService {
 				surface = next;
 				centerX = width / 2f;
 				centerY = height / 2f;
+				if (ui != null) {
+					View root = ui.getWindow().getDecorView();
+					root.requestLayout();
+					root.postInvalidateOnAnimation();
+				}
+				if (recovering) invalidate();
 			} catch (RuntimeException ex) {
 				failed(ex);
 			} finally {
@@ -108,14 +116,12 @@ public class FullscreenService extends CarAppService {
 
 		@Override
 		public void onSurfaceDestroyed(@NonNull SurfaceContainer container) {
-			if (display != null && ui != null && ui.isInputActive()) {
-				endGesture(MotionEvent.ACTION_CANCEL);
-				display.setSurface(null);
-				if (surface != null) surface.release();
-				surface = null;
-			} else {
-				releaseDisplay();
-			}
+			// A replacement surface belongs to the same car screen, including during
+			// a rail resize. Retain the presentation, fragment and WebView until onDestroy.
+			endGesture(MotionEvent.ACTION_CANCEL);
+			if (display != null) display.setSurface(null);
+			if (surface != null) surface.release();
+			surface = null;
 			var retired = container.getSurface();
 			if (retired != null) retired.release();
 		}
@@ -135,7 +141,16 @@ public class FullscreenService extends CarAppService {
 
 		private void openUi() {
 			var ctx = getCarContext();
-			var window = new Presentation(ctx.getApplicationContext(), display.getDisplay());
+			var presentation = new Presentation(ctx.getApplicationContext(), display.getDisplay());
+			Dialog window = presentation;
+			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+				// Legacy Presentation dismisses its dialog when this display is resized.
+				// Use its display-specific window manager, token and window attributes.
+				// AppScreen owns the virtual display and closes the dialog on teardown.
+				window = new Dialog(presentation.getContext(), android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
+				window.getWindow().setAttributes(presentation.getWindow().getAttributes());
+				window.setCanceledOnTouchOutside(false);
+			}
 			ui = new FullscreenUi(ctx, window, ctx::finishCarApp, this::restartUi);
 			ui.open(this::failed);
 		}
@@ -230,8 +245,10 @@ public class FullscreenService extends CarAppService {
 		@Override
 		public Template onGetTemplate() {
 			if (error) {
-				return new MessageTemplate.Builder(getCarContext().getString(R.string.fullscreen_display_error))
-						.setHeaderAction(Action.APP_ICON).build();
+				return RailSession.message(this, getCarContext().getString(R.string.fullscreen_display_error), () -> {
+					error = false;
+					invalidate();
+				});
 			}
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
 					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
@@ -239,7 +256,7 @@ public class FullscreenService extends CarAppService {
 						if (ui != null) ui.back();
 					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(new ActionStrip.Builder().addAction(back).build())
+					.setActionStrip(RailSession.actions(this, new ActionStrip.Builder().addAction(back)))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

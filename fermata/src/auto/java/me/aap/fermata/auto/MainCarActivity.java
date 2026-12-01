@@ -119,7 +119,14 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 	@Override
 	public void onResume() {
 		super.onResume();
+		RailSession.visible(this, true);
 		getActivityDelegate().onSuccess(MainActivityDelegate::onActivityResume);
+	}
+
+	@Override
+	public void onPause() {
+		RailSession.visible(this, false);
+		super.onPause();
 	}
 
 	@Override
@@ -131,6 +138,7 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 	@Override
 	@SuppressWarnings("unchecked")
 	public void onDestroy() {
+		RailSession.visible(this, false);
 		super.onDestroy();
 		getActivityDelegate().onSuccess(MainActivityDelegate::onActivityDestroy)
 				.thenRun(() -> ActivityDelegate.setContextToDelegate(null));
@@ -158,6 +166,12 @@ public class MainCarActivity extends CarActivity implements FermataActivity {
 	@Override
 	public View getCurrentFocus() {
 		return null;
+	}
+
+	@Override
+	public void contributeToCarMenu(me.aap.utils.ui.menu.OverlayMenu.Builder menu) {
+		if (RailSession.controlAvailable()) menu.addItem(R.drawable.aa_rail, R.drawable.aa_rail, R.string.aa_rail_toggle)
+				.setHandler(item -> RailSession.toggleFrom(this));
 	}
 
 	public boolean isCarActivity() {

@@ -1,6 +1,6 @@
 package me.aap.fermata.auto;
 
-import android.app.Presentation;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.Context;
 import android.os.Handler;
@@ -40,7 +40,7 @@ import static me.aap.utils.async.Completed.failed;
 
 /** Hosts Fermata's views and fragments in a window on the car surface. */
 final class FullscreenUi extends ContextThemeWrapper implements FermataActivity {
-	private final Presentation presentation;
+	private final Dialog presentation;
 	private final CarContext car;
 	private Screen keyboard;
 	private final Runnable finishSession;
@@ -50,7 +50,7 @@ final class FullscreenUi extends ContextThemeWrapper implements FermataActivity 
 	private Delegate delegate;
 	private boolean closed;
 
-	FullscreenUi(CarContext car, Presentation presentation, Runnable finishSession, Runnable restartUi) {
+	FullscreenUi(CarContext car, Dialog presentation, Runnable finishSession, Runnable restartUi) {
 		super(presentation.getContext(), 0);
 		this.car = car;
 		this.presentation = presentation;
@@ -213,6 +213,7 @@ final class FullscreenUi extends ContextThemeWrapper implements FermataActivity 
 						.setShowKeyboardByDefault(true).build();
 			}
 		};
+		RailSession.observe(keyboard, true);
 		car.getCarService(ScreenManager.class).pushForResult(keyboard, result -> {
 			keyboard = null;
 			if (!closed && result instanceof String text) {
