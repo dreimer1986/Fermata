@@ -107,8 +107,15 @@ public class LauncherActivity extends AppCompatActivity {
 				else if (isDesktop()) finish();
 			}
 		});
-		FermataApplication.get().getHandler()
-				.postDelayed(() -> v.configure(this, getResources().getConfiguration()), 1000);
+		if (isDesktop()) {
+			View content = findViewById(android.R.id.content);
+			content.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+				if (r > l && r - l != or - ol) v.configure(this, r - l);
+			});
+		} else {
+			FermataApplication.get().getHandler()
+					.postDelayed(() -> v.configure(this, getResources().getConfiguration()), 1000);
+		}
 		if (savedInstanceState == null) launchDefault(intent);
 	}
 
@@ -204,7 +211,8 @@ public class LauncherActivity extends AppCompatActivity {
 		@Override
 		protected void onConfigurationChanged(Configuration newConfig) {
 			super.onConfigurationChanged(newConfig);
-			configure(getContext(), newConfig);
+			if (!isDesktop()) configure(getContext(), newConfig);
+			else if (getParent() instanceof View parent) configure(getContext(), parent.getWidth());
 		}
 
 		private Drawable loadIcon(@DrawableRes int id) {
@@ -283,10 +291,17 @@ public class LauncherActivity extends AppCompatActivity {
 		}
 
 		private void configure(Context ctx, Configuration cfg) {
-			var span = Math.max(cfg.screenWidthDp / 96, 2);
-			var width = toPx(ctx, cfg.screenWidthDp);
+			configure(ctx, Math.round(toPx(ctx, cfg.screenWidthDp)));
+		}
+
+		private void configure(Context ctx, int width) {
+			if (width <= 0) return;
+			int span = Math.max(width / toIntPx(ctx, 96), 2);
 			var margin = width * 0.3f / (span + 1);
-			iconSize = (int) ((width / span) - margin);
+			int size = (int) ((width / (float) span) - margin);
+			if (iconSize == size && getLayoutManager() instanceof GridLayoutManager grid
+					&& grid.getSpanCount() == span) return;
+			iconSize = size;
 			marginH = (int) (margin / 2);
 			var lp = new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT);
 			lp.setMargins(marginH, marginV, marginH, marginV);

@@ -28,8 +28,9 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 	private final Context shell;
 	private VirtualDisplay display;
 	private Surface output;
-	private int width, height;
+	private int width, height, densityDpi;
 	private long downTime;
+	private boolean homePending;
 	private float lastX, lastY;
 	private Object inputManager;
 	private Method inject, setDisplayId;
@@ -53,15 +54,21 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 				display = shell.getSystemService(DisplayManager.class)
 						.createVirtualDisplay("Fermata Desktop", w, h, dpi, next, flags);
 				if (display == null) throw new IllegalStateException("No desktop display");
-				openLauncher(true);
+				openLauncher(!homePending);
+				homePending = false;
 			} else {
-				display.resize(w, h, dpi);
+				if (width != w || height != h || densityDpi != dpi) display.resize(w, h, dpi);
 				display.setSurface(next);
+				if (homePending) {
+					openLauncher(false);
+					homePending = false;
+				}
 			}
 			if (output != null) output.release();
 			output = next;
 			width = w;
 			height = h;
+			densityDpi = dpi;
 			return display.getDisplay().getDisplayId();
 		} catch (RuntimeException ex) {
 			close();
@@ -74,14 +81,15 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 
 	@Override
 	public synchronized void showLauncher() {
-		openLauncher(false);
+		if (output == null) homePending = true;
+		else openLauncher(false);
 	}
 
 	private void openLauncher(boolean sessionStart) {
 		if (display == null) return;
 		var target = new ComponentName(BuildConfig.APPLICATION_ID, DesktopLauncherActivity.class.getName());
 		command("/system/bin/am", "start", "--user", "current", "--display", id(),
-				"-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", target.flattenToString(),
+				"-d", "fermata-desktop://launcher/" + id(), "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", target.flattenToString(),
 				"--ez", LauncherActivity.SESSION_START, Boolean.toString(sessionStart));
 	}
 
@@ -171,6 +179,7 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 
 	@Override
 	public synchronized void close() {
+		homePending = false;
 		downTime = 0;
 		if (display != null) display.release();
 		if (output != null) output.release();

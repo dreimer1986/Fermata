@@ -136,7 +136,8 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:permission="android.permission.START_ACTIVITIES_FROM_BACKGROUND"
-            android:launchMode="singleInstance" />
+            android:taskAffinity="${applicationId}.desktop.launcher"
+            android:documentLaunchMode="intoExisting" />
 
         <service
             android:name="me.aap.fermata.auto.ProjectionService"

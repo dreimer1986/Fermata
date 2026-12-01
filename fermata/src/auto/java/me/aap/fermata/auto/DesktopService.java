@@ -83,7 +83,7 @@ public final class DesktopService extends CarAppService {
 		};
 		private IDesktopDisplay remote;
 		private SurfaceContainer pending;
-		private boolean bound, closed, retryUsed;
+		private boolean bound, closed, retryUsed, homePending;
 		private final Runnable retryBinding = this::authorize;
 		private float anchorX = -1, x, y;
 		private int width, height;
@@ -144,6 +144,10 @@ public final class DesktopService extends CarAppService {
 			remote = IDesktopDisplay.Stub.asInterface(binder);
 			bound = true;
 			setMessage(0);
+			if (homePending) {
+				homePending = false;
+				input(IDesktopDisplay::showLauncher);
+			}
 			attachPending();
 		}
 
@@ -338,7 +342,8 @@ public final class DesktopService extends CarAppService {
 					.setOnClickListener(() -> {
 						finishGesture(MotionEvent.ACTION_CANCEL);
 						anchorX = -1;
-						input(IDesktopDisplay::showLauncher);
+						if (remote == null) homePending = true;
+						else input(IDesktopDisplay::showLauncher);
 					}).build();
 			return new NavigationTemplate.Builder()
 					.setActionStrip(RailSession.actions(this, new ActionStrip.Builder().addAction(back).addAction(apps)))
