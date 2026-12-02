@@ -27,12 +27,10 @@ final class RailHook {
 	private static final RailLayout layout = new RailLayout();
 	private static final Runnable expired = () -> update(null, false, false, false, false);
 	private static ProjectionRegions regions;
-	private static FacetBarWindow facetBar;
 
 	private static void update(ResultReceiver receiver, boolean collapsed, boolean fully, boolean square, boolean inAppControl) {
 		layout.update(inAppControl ? null : receiver, collapsed);
 		if (regions != null) regions.setAppearance(receiver != null && collapsed, fully, square);
-		if (facetBar != null) facetBar.request(receiver != null && collapsed && fully && inAppControl);
 	}
 
 	static void install() {
@@ -47,7 +45,6 @@ final class RailHook {
 					if (regions == null) return;
 					installControlOpacity(app.getClassLoader(), version);
 					var controller = regions;
-					if (version == 183164844) facetBar = FacetBarWindow.install(app.getClassLoader(), controller);
 					XposedBridge.hookMethod(controller.cornerRadius, new XC_MethodHook() {
 						@Override
 						protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
