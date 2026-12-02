@@ -48,14 +48,14 @@ final class RailSession {
 		return builder.build();
 	}
 
-	static boolean controlAvailable() {
+	private static boolean controlAvailable() {
 		return hostReady && toggle != null && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_RAIL_HANDLE);
 	}
 
-	static boolean toggleFrom(Object screen) {
-		if (!controlAvailable() || !screens.contains(screen)) return false;
+	private static void toggleFrom(Screen screen) {
+		if (!controlAvailable() || !screens.contains(screen)) return;
+		Log.i("AA rail: toggle from ", screen.getClass().getSimpleName());
 		setCollapsed(!collapsed, !collapsed);
-		return true;
 	}
 
 	private static Action railAction(Screen screen) {
@@ -111,10 +111,17 @@ final class RailSession {
 
 	private static void publish() {
 		main.removeCallbacks(heartbeat);
-		boolean template = false;
-		for (Object screen : screens) if (screen instanceof Screen) template = true;
+		// A regular car activity can resume before the previous FS screen pauses.
+		// Restore AA's split layout immediately, even during the resize grace period.
+		boolean template = !screens.isEmpty();
+		for (Object screen : screens) {
+			if (!(screen instanceof Screen)) {
+				template = false;
+				break;
+			}
+		}
 		boolean square = template && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_SQUARE_CORNERS);
-		boolean active = !screens.isEmpty() && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_RAIL_HANDLE);
+		boolean active = template && MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_RAIL_HANDLE);
 		if (square && !squarePublished) relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
 		if (screens.isEmpty() && (toggle != null || squarePublished) && SystemClock.uptimeMillis() < relayoutUntil) {
 			Log.i("AA rail: waiting for screen after relayout");
@@ -141,7 +148,6 @@ final class RailSession {
 						publish();
 						for (Object screen : screens) {
 							if (screen instanceof Screen s) s.invalidate();
-							else if (screen instanceof MirrorActivity m) m.refreshRailButton();
 						}
 					} else if (result == 0 || result == 1) {
 						setCollapsed(result == 1, false);
@@ -152,6 +158,6 @@ final class RailSession {
 		FermataApplication.get().sendBroadcast(new Intent(ACTION).setPackage(HOST)
 				.putExtra("inAppControl", hostReady).putExtra("square", square).putExtra("hideCompletely", hideCompletely)
 				.putExtra("toggle", toggle).putExtra("collapsed", collapsed));
-		if (!screens.isEmpty()) main.postDelayed(heartbeat, 4000);
+		if (active || square) main.postDelayed(heartbeat, 4000);
 	}
 }

@@ -6,7 +6,6 @@ import android.widget.EditText;
 import androidx.annotation.Nullable;
 
 import me.aap.utils.ui.activity.AppActivity;
-import me.aap.utils.ui.menu.OverlayMenu;
 
 /**
  * @author Andrey Pavlenko
@@ -15,9 +14,6 @@ public interface FermataActivity extends AppActivity {
 
 
 	boolean isCarActivity();
-
-	default void contributeToCarMenu(OverlayMenu.Builder menu) {
-	}
 
 	void setRequestedOrientation(int requestedOrientation);
 

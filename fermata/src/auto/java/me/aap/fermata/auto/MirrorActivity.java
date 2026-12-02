@@ -41,7 +41,6 @@ import me.aap.utils.concurrent.ReschedulableTask;
 public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.Callback {
 	private MirrorDisplay md;
 	private SurfaceContainer sc;
-	private ToolBar toolbar;
 
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
@@ -49,7 +48,7 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 		md = MirrorDisplay.get();
 		MainActivityDelegate.setTheme(this, true);
 		var s = new SurfaceView(this);
-		toolbar = new ToolBar(this);
+		var toolbar = new ToolBar(this);
 		var v = new FrameLayout(this) {
 			@Override
 			protected void onSizeChanged(int w, int h, int oldW, int oldH) {
@@ -85,7 +84,6 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 	public void onResume() {
 		super.onResume();
 		RailSession.visible(this, true);
-		refreshRailButton();
 		if (sc != null) md.setSurface(sc);
 	}
 
@@ -160,10 +158,6 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 		disableAccelRotation();
 	}
 
-	void refreshRailButton() {
-		if (toolbar != null) toolbar.updateRailButton();
-	}
-
 	private final class ToolBar extends LinearLayout {
 		private final ReschedulableTask delayedHide = new ReschedulableTask() {
 			@Override
@@ -194,7 +188,7 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 			setY(pad);
 
 			var iconPad = iconSize / 4;
-			var icons = new int[]{R.drawable.car_control_home, R.drawable.car_control_back, R.drawable.aa_rail};
+			var icons = new int[]{R.drawable.car_control_home, R.drawable.car_control_back};
 			for (var icon : icons) {
 				var v = new AppCompatImageView(ctx);
 				addView(v);
@@ -207,7 +201,6 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 				v.setScaleType(ImageView.ScaleType.FIT_CENTER);
 			}
 
-			updateRailButton();
 			moveTolerance = toPx(ctx, 10);
 			animation = AnimationUtils.loadAnimation(ctx, me.aap.utils.R.anim.button_press);
 			delayedHide.schedule(5000);
@@ -215,20 +208,13 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 
 		void fitToParent() {
 			if (!(getParent() instanceof View parent) || parent.getWidth() == 0) return;
-			int buttons = getChildAt(2).getVisibility() == VISIBLE ? 3 : 2;
+			int buttons = getChildCount();
 			setX(Math.max(minX, Math.min(getX(), parent.getWidth() - minX - buttons * iconSize)));
 			setY(Math.max(minY, Math.min(getY(), parent.getHeight() - minY - iconSize)));
 		}
 
-		void updateRailButton() {
-			View button = getChildAt(2);
-			button.setContentDescription(getContext().getString(R.string.aa_rail_toggle));
-			button.setVisibility(RailSession.controlAvailable() ? VISIBLE : GONE);
-			fitToParent();
-		}
-
 		void show() {
-			updateRailButton();
+			fitToParent();
 			setVisibility(VISIBLE);
 			delayedHide.schedule(5000);
 		}
@@ -279,20 +265,18 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 		}
 
 		private int getButtonAt(float x) {
-			int last = getChildAt(2).getVisibility() == VISIBLE ? 2 : 1;
+			int last = getChildCount() - 1;
 			return Math.max(0, Math.min((int) (x / iconSize), last));
 		}
 
 		private void handleClick(float x) {
 			if (getButtonAt(x) == 0) onHomeButtonClick();
-			else if (getButtonAt(x) == 1) onBackButtonClick();
-			else RailSession.toggleFrom(MirrorActivity.this);
+			else onBackButtonClick();
 		}
 
 		private void handleLongClick(float x) {
 			if (getButtonAt(x) == 0) homeScreen();
-			else if (getButtonAt(x) == 1) onBackButtonClick();
-			else RailSession.toggleFrom(MirrorActivity.this);
+			else onBackButtonClick();
 		}
 	}
 }
