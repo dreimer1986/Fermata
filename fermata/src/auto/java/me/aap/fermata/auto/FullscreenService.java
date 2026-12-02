@@ -256,7 +256,7 @@ public class FullscreenService extends CarAppService {
 						if (ui != null) ui.back();
 					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(RailSession.actions(this, new ActionStrip.Builder().addAction(back)))
+					.setActionStrip(RailSession.actions(this, back))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

@@ -17,6 +17,8 @@ import androidx.core.graphics.drawable.IconCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
+import java.util.Collections;
+import java.util.WeakHashMap;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -65,7 +67,19 @@ final class RailSession {
 				.setOnClickListener(() -> toggleFrom(screen)).build();
 	}
 
-	static ActionStrip actions(Screen screen, ActionStrip.Builder builder) {
+	private static final Set<Screen> expanded = Collections.newSetFromMap(new WeakHashMap<>());
+
+	static ActionStrip actions(Screen screen, Action... navigation) {
+		var builder = new ActionStrip.Builder();
+		if (MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_COMPACT_CONTROLS)) {
+			builder.addAction(new Action.Builder().setIcon(new CarIcon.Builder(IconCompat.createWithResource(
+					screen.getCarContext(), R.drawable.car_control_menu)).build()).setOnClickListener(() -> {
+				if (!expanded.remove(screen)) expanded.add(screen);
+				screen.invalidate();
+			}).build());
+			if (!expanded.contains(screen)) return builder.build();
+		}
+		for (Action item : navigation) builder.addAction(item);
 		Action action = railAction(screen);
 		if (action != null) builder.addAction(action);
 		return builder.build();

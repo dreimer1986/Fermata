@@ -6,4 +6,5 @@
     <string name="aa_rail_handle">Tam ekranda Android Auto çubuğu düğmesini göster (Xposed testi)</string>
     <string name="aa_square_corners">Android Auto tam ekranda köşeleri düz göster (Xposed testi)</string>
     <string name="aa_rail_toggle">Android Auto çubuğunu göster veya gizle</string>
+    <string name="aa_compact_controls">Tam ekran denetimlerini tek bir menü düğmesinde grupla</string>
 </resources>

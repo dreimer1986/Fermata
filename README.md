@@ -44,6 +44,8 @@ The launcher entries differ in what they draw and where they draw it. The table 
 * **Both together** give you the independent Desktop plus the sidebar and corner controls. Shizuku alone gives Desktop the full area AA normally allocates. Xposed alone enables the layout controls in Fermata FS and FS Fermata Mirror. Normal media playback and Fermata's own interface work independently of both.
 * **Phone mirroring** uses Android's MediaProjection screen capture. For input into other apps, Fermata can use its accessibility service or forward events through Xposed when enabled for the target app. Capturing the phone screen itself requires neither Shizuku nor Xposed.
 
+In fullscreen, tap **⋯** to show the available navigation buttons and tap it again to hide them. The menu works without Xposed and does not request a sidebar resize. Turn off **Group fullscreen controls under one menu button** in the Android Auto interface settings to keep the buttons visible.
+
 On the phone, open Fermata's Android Auto interface settings to choose **Start app for mirroring**. Both phone mirrors and Desktop open the app picker by default and share the same optional startup app. **Dim phone display to minimum while mirroring** applies to those same three entries. Grant Android's permission to modify system settings to use dimming. Fermata restores the previous brightness settings after the session.
 
 ### How much fullscreen space is available?

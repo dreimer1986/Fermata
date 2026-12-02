@@ -6,4 +6,5 @@
     <string name="aa_rail_handle">Показване на бутон за лентата на Android Auto в режим на цял екран (тест Xposed)</string>
     <string name="aa_square_corners">Прави ъгли на цял екран в Android Auto (тест Xposed)</string>
     <string name="aa_rail_toggle">Показване или скриване на лентата на Android Auto</string>
+    <string name="aa_compact_controls">Групиране на контролите за цял екран в един бутон за меню</string>
 </resources>

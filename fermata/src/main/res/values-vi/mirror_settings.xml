@@ -6,4 +6,5 @@
     <string name="aa_rail_handle">Hiện nút bật tắt thanh Android Auto ở chế độ toàn màn hình (thử nghiệm Xposed)</string>
     <string name="aa_square_corners">Dùng góc vuông khi toàn màn hình Android Auto (thử nghiệm Xposed)</string>
     <string name="aa_rail_toggle">Hiện hoặc ẩn thanh Android Auto</string>
+    <string name="aa_compact_controls">Gộp các nút điều khiển toàn màn hình vào một nút menu</string>
 </resources>

@@ -6,4 +6,5 @@
     <string name="aa_rail_handle">전체 화면에서 Android Auto 표시줄 전환 버튼 표시(Xposed 테스트)</string>
     <string name="aa_square_corners">Android Auto 전체 화면에서 직각 모서리 사용(Xposed 테스트)</string>
     <string name="aa_rail_toggle">Android Auto 표시줄 표시 또는 숨기기</string>
+    <string name="aa_compact_controls">전체 화면 제어 버튼을 메뉴 버튼 하나로 묶기</string>
 </resources>

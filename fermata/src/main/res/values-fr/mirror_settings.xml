@@ -6,4 +6,5 @@
     <string name="aa_rail_handle">Afficher la commande de la barre Android Auto en plein écran (test Xposed)</string>
     <string name="aa_square_corners">Angles droits en plein écran Android Auto (test Xposed)</string>
     <string name="aa_rail_toggle">Afficher ou masquer la barre Android Auto</string>
+    <string name="aa_compact_controls">Regrouper les commandes du plein écran dans un bouton de menu</string>
 </resources>

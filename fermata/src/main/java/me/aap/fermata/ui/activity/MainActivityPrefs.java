@@ -38,6 +38,7 @@ public interface MainActivityPrefs
 
 	Pref<Supplier<String>> MIRROR_START_APP = Pref.s("MIRROR_START_APP", "");
 	Pref<BooleanSupplier> AA_SQUARE_CORNERS = Pref.b("AA_SQUARE_CORNERS", false);
+	Pref<BooleanSupplier> AA_COMPACT_CONTROLS = Pref.b("AA_COMPACT_CONTROLS", true);
 	Pref<BooleanSupplier> AA_RAIL_HANDLE = Pref.b("AA_RAIL_HANDLE", true);
 	Pref<BooleanSupplier> MIRROR_DIM_DISPLAY = Pref.b("MIRROR_DIM_DISPLAY", false);
 	Pref<IntSupplier> THEME_MAIN = Pref.i("THEME_MAIN", THEME_CLASSIC);

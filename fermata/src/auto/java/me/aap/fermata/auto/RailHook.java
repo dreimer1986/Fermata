@@ -136,7 +136,7 @@ final class RailHook {
 			var value = icon.getReturnType().getDeclaredField("c");
 			value.setAccessible(true);
 			String prefix = me.aap.fermata.BuildConfig.APPLICATION_ID + ":drawable/";
-			var controls = java.util.Set.of(prefix + "car_control_home", prefix + "car_control_back", prefix + "aa_rail");
+			var controls = java.util.Set.of(prefix + "car_control_menu", prefix + "car_control_home", prefix + "car_control_back", prefix + "aa_rail");
 			XposedBridge.hookMethod(bind, new XC_MethodHook() {
 				private final java.util.WeakHashMap<android.graphics.drawable.Drawable, Integer> previous = new java.util.WeakHashMap<>();
 

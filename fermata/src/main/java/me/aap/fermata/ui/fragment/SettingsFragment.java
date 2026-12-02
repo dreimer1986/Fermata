@@ -721,6 +721,11 @@ public class SettingsFragment extends MainActivityFragment
 					o.pref = MainActivityPrefs.MIRROR_DIM_DISPLAY;
 				});
 				ps.addBooleanPref(o -> {
+					o.title = R.string.aa_compact_controls;
+					o.store = MainActivityPrefs.get();
+					o.pref = MainActivityPrefs.AA_COMPACT_CONTROLS;
+				});
+				ps.addBooleanPref(o -> {
 					o.title = R.string.aa_rail_handle;
 					o.store = MainActivityPrefs.get();
 					o.pref = MainActivityPrefs.AA_RAIL_HANDLE;

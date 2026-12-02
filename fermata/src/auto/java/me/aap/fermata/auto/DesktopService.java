@@ -438,7 +438,7 @@ public final class DesktopService extends CarAppService {
 						else input(IDesktopDisplay::showLauncher);
 					}).build();
 			return new NavigationTemplate.Builder()
-					.setActionStrip(RailSession.actions(this, new ActionStrip.Builder().addAction(back).addAction(apps)))
+					.setActionStrip(RailSession.actions(this, back, apps))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 	}

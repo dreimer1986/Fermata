@@ -6,4 +6,5 @@
     <string name="aa_rail_handle">Mostrar el control de la barra de Android Auto en pantalla completa (prueba Xposed)</string>
     <string name="aa_square_corners">Esquinas rectas a pantalla completa en Android Auto (prueba Xposed)</string>
     <string name="aa_rail_toggle">Mostrar u ocultar la barra de Android Auto</string>
+    <string name="aa_compact_controls">Agrupar los controles de pantalla completa en un botón de menú</string>
 </resources>

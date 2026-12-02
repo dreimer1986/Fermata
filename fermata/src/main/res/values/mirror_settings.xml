@@ -5,4 +5,5 @@
     <string name="aa_rail_handle">Show Android Auto navigation bar toggle in fullscreen (Xposed test)</string>
     <string name="aa_square_corners">Square app corners in Android Auto fullscreen (Xposed test)</string>
     <string name="aa_rail_toggle">Toggle Android Auto bar</string>
+    <string name="aa_compact_controls">Group fullscreen controls under one menu button</string>
 </resources>

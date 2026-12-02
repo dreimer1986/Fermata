@@ -159,7 +159,7 @@ public class MirrorServiceFS extends CarAppService {
 							new CarIcon.Builder(createWithResource(getCarContext(), R.drawable.car_control_back)).build())
 					.setOnClickListener(MirrorActivity::onBackButtonClick).build();
 			return new NavigationTemplate.Builder().setActionStrip(
-							RailSession.actions(this, new ActionStrip.Builder().addAction(homeButton).addAction(backButton)))
+							RailSession.actions(this, homeButton, backButton))
 					.setMapActionStrip(new ActionStrip.Builder().addAction(Action.PAN).build()).build();
 		}
 
