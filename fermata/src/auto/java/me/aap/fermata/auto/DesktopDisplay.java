@@ -19,6 +19,10 @@ import java.lang.reflect.Method;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 // Instantiated only by the user-authorized Shizuku process. No display ID, package name
 // or command is accepted from the car host.
@@ -200,20 +204,39 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 	}
 
 	private static void command(String... args) {
+		Process proc;
 		try {
-			Process proc = new ProcessBuilder(args).redirectErrorStream(true).start();
-			StringBuilder out = new StringBuilder();
+			proc = new ProcessBuilder(args).redirectErrorStream(true).start();
+		} catch (IOException ex) {
+			throw new IllegalStateException(ex);
+		}
+
+		// Reading stdout can block even before waitFor, so time both together.
+		var result = new FutureTask<Void>(() -> {
+			var out = new StringBuilder();
 			try (var reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
 				String line;
 				while ((line = reader.readLine()) != null) out.append(line).append('\n');
 			}
 			if (proc.waitFor() != 0 || out.indexOf("Error") >= 0 || out.indexOf("Exception") >= 0)
 				throw new IllegalStateException(out.toString());
-		} catch (IOException ex) {
-			throw new IllegalStateException(ex);
+			return null;
+		});
+		var worker = new Thread(result, "Fermata desktop command");
+		worker.setDaemon(true);
+		worker.start();
+		try {
+			result.get(10, TimeUnit.SECONDS);
+		} catch (TimeoutException ex) {
+			throw new IllegalStateException("Desktop command timed out: " + args[0], ex);
+		} catch (ExecutionException ex) {
+			throw new IllegalStateException(ex.getCause());
 		} catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException(ex);
+		} finally {
+			if (proc.isAlive()) proc.destroyForcibly();
+			result.cancel(true);
 		}
 	}
 
