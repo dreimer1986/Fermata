@@ -29,9 +29,10 @@ final class ProjectionRegions {
 	private WeakReference<Object> owner = new WeakReference<>(null);
 	private Rect insets;
 	private WeakReference<View> unpaddedMap = new WeakReference<>(null);
+	private WeakReference<ViewGroup> modelView = new WeakReference<>(null);
 	private final Rect mapPadding = new Rect();
 	private Handler handler;
-	private boolean collapsed;
+	private boolean collapsed, railWindowClosed;
 	private int revision;
 
 	static ProjectionRegions forHost(ClassLoader loader, int version) throws ReflectiveOperationException {
@@ -66,6 +67,7 @@ final class ProjectionRegions {
 			owner = new WeakReference<>(next);
 			handler = new Handler(looper);
 		}
+		if (modelView.get() != model) modelView = new WeakReference<>(model);
 		insets = new Rect(currentInsets);
 		apply(model);
 	}
@@ -142,6 +144,34 @@ final class ProjectionRegions {
 		hideCompletely = fully;
 		square = squared;
 		collapsed = hide;
+		requestRefresh();
+	}
+
+	// Keep the region entry valid for AA's window-manager lookups. Only the
+	// closed rail's last pixel is available, and only to a full-size app region.
+	synchronized void includeRailPixel(Object host, Object window, Rect bounds) {
+		if (!railWindowClosed || !collapsed || !hideCompletely || host != owner.get()
+				|| bounds == null || !appWindows.contains(window)) return;
+		var model = modelView.get();
+		if (model == null || insets == null) return;
+		int l = insets.left, t = insets.top;
+		int r = model.getWidth() - insets.right, b = model.getHeight() - insets.bottom;
+		if (bounds.top == t && bounds.bottom == b) {
+			if (bounds.left == l + 1 && bounds.right == r) bounds.left = l;
+			else if (bounds.left == l && bounds.right == r - 1) bounds.right = r;
+		} else if (bounds.left == l && bounds.right == r) {
+			if (bounds.top == t + 1 && bounds.bottom == b) bounds.top = t;
+			else if (bounds.top == t && bounds.bottom == b - 1) bounds.bottom = b;
+		}
+	}
+
+	synchronized void railWindowClosed(boolean closed) {
+		if (railWindowClosed == closed) return;
+		railWindowClosed = closed;
+		requestRefresh();
+	}
+
+	private void requestRefresh() {
 		Object current = owner.get();
 		int expected = ++revision;
 		if (current != null) handler.post(() -> refresh(current, expected));
@@ -169,6 +199,8 @@ final class ProjectionRegions {
 	synchronized void disconnected(Object current) {
 		if (owner.get() != current) return;
 		owner.clear();
+		modelView.clear();
+		railWindowClosed = false;
 		handler = null;
 		insets = null;
 		restoreMapPadding();
