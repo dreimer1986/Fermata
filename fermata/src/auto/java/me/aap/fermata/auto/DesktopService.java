@@ -247,7 +247,7 @@ public final class DesktopService extends CarAppService {
 		}
 
 		private void keepDisplayOn() {
-			if (closed) return;
+			if (!started || closed) return;
 			brightness.dim(getCarContext());
 			if (wakeLock != null) return;
 			var power = getCarContext().getSystemService(PowerManager.class);
@@ -317,6 +317,11 @@ public final class DesktopService extends CarAppService {
 		}
 
 		private void detach(boolean ending) {
+			brightness.release(getCarContext());
+			if (wakeLock != null) {
+				if (wakeLock.isHeld()) wakeLock.release();
+				wakeLock = null;
+			}
 			finishGesture(MotionEvent.ACTION_CANCEL);
 			width = height = 0;
 			anchorX = -1;
@@ -359,8 +364,6 @@ public final class DesktopService extends CarAppService {
 			Shizuku.removeRequestPermissionResultListener(onPermission);
 			updateCallback();
 			detach(true);
-			brightness.release(getCarContext());
-			if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
 			if (bound) calls.execute(() -> {
 				try {
 					Shizuku.unbindUserService(args, this, true);
