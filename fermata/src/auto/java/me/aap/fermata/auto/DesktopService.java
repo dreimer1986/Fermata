@@ -87,6 +87,23 @@ public final class DesktopService extends CarAppService {
 		private long surfaceRevision;
 		private boolean bound, closed, retryUsed, homePending;
 		private final Runnable retryBinding = this::authorize;
+		private static final long START_TIMEOUT_MS = 8000;
+		private final Runnable bindingTimeout = () -> {
+			if (!closed && bound && remote == null) {
+				Log.w("Desktop timed out waiting for Shizuku service");
+				onServiceDisconnected(null);
+			}
+		};
+		private final Runnable surfaceTimeout = () -> {
+			if (closed || !started || callback == null) return;
+			Log.w("Desktop timed out waiting for AA surface");
+			resetOutput();
+			if (retryUsed) setMessage(R.string.desktop_failed);
+			else {
+				retryUsed = true;
+				updateCallback();
+			}
+		};
 		private float anchorX = -1, x, y;
 		private int width, height;
 		private boolean dragging;
@@ -115,7 +132,8 @@ public final class DesktopService extends CarAppService {
 				}
 				Shizuku.bindUserService(args, this);
 				bound = true;
-				setMessage(0);
+				setMessage(R.string.loading);
+				main.postDelayed(bindingTimeout, START_TIMEOUT_MS);
 			} catch (RuntimeException err) {
 				fail(err);
 			}
@@ -124,7 +142,11 @@ public final class DesktopService extends CarAppService {
 		private void restartDisplay() {
 			main.removeCallbacks(retryBinding);
 			retryUsed = false;
-			if (remote != null) setMessage(0);
+			if (remote != null) {
+				resetOutput();
+				setMessage(0);
+				updateCallback();
+			}
 			else authorize();
 		}
 
@@ -141,7 +163,9 @@ public final class DesktopService extends CarAppService {
 
 		@Override
 		public void onServiceConnected(ComponentName name, IBinder binder) {
-			if (closed) return;
+			if (closed || !bound) return;
+			main.removeCallbacks(bindingTimeout);
+			Log.i("Desktop Shizuku service connected");
 			remote = IDesktopDisplay.Stub.asInterface(binder);
 			bound = true;
 			setMessage(0);
@@ -155,6 +179,7 @@ public final class DesktopService extends CarAppService {
 		@Override
 		public void onServiceDisconnected(ComponentName name) {
 			if (closed) return;
+			main.removeCallbacks(bindingTimeout);
 			remote = null;
 			updateCallback();
 			if (bound) {
@@ -184,19 +209,32 @@ public final class DesktopService extends CarAppService {
 			updateCallback();
 		}
 
+		private void resetOutput() {
+			main.removeCallbacks(surfaceTimeout);
+			if (callback == null) return;
+			callback = null;
+			getCarContext().getCarService(AppManager.class).setSurfaceCallback(null);
+			detach(false);
+		}
+
 		private void updateCallback() {
-			boolean listen = started && remote != null && !closed;
+			boolean listen = started && remote != null && !closed && message == 0;
 			if (listen == (callback != null)) return;
 			callback = listen ? new Output() : null;
 			getCarContext().getCarService(AppManager.class).setSurfaceCallback(callback);
-			if (!listen && !closed) detach(false);
+			main.removeCallbacks(surfaceTimeout);
+			if (listen) main.postDelayed(surfaceTimeout, START_TIMEOUT_MS);
+			else if (!closed) detach(false);
 		}
 
 		// Callbacks from a previous registration may already be in the Binder queue.
 		private final class Output implements SurfaceCallback {
 			@Override
 			public void onSurfaceAvailable(@NonNull SurfaceContainer container) {
-				if (callback == this) attach(container);
+				if (callback == this && container.getSurface() != null && container.getSurface().isValid()) {
+					main.removeCallbacks(surfaceTimeout);
+					attach(container);
+				}
 				else release(container);
 			}
 
@@ -229,6 +267,7 @@ public final class DesktopService extends CarAppService {
 					int id = service.attach(surface, container.getWidth(), container.getHeight(), container.getDpi());
 					main.post(() -> {
 						if (surfaceRevision != revision || remote != service || closed) return;
+						main.removeCallbacks(surfaceTimeout);
 						retryUsed = false;
 						setMessage(0);
 						keepDisplayOn();
@@ -256,6 +295,10 @@ public final class DesktopService extends CarAppService {
 		}
 
 		private void onClick(float px, float py) {
+			if (width > 0 && height > 0 && (px < width * .1f || px >= width * .9f)
+					&& (py < height * .1f || py >= height * .9f)) {
+				Log.i("Desktop corner tap (", px, ", ", py, ") on ", width, " x ", height);
+			}
 			anchorX = px;
 			finishGesture(MotionEvent.ACTION_UP);
 			input(service -> service.tap(px, py));
@@ -359,6 +402,8 @@ public final class DesktopService extends CarAppService {
 		@Override
 		public void onDestroy(@NonNull LifecycleOwner owner) {
 			closed = true;
+			main.removeCallbacks(bindingTimeout);
+			main.removeCallbacks(surfaceTimeout);
 			main.removeCallbacks(retryBinding);
 			Shizuku.removeBinderReceivedListener(onBinder);
 			Shizuku.removeRequestPermissionResultListener(onPermission);
