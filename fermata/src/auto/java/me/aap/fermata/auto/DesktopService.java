@@ -73,7 +73,7 @@ public final class DesktopService extends CarAppService {
 		};
 	}
 
-	static final class DesktopScreen extends Screen implements DefaultLifecycleObserver, SurfaceCallback, ServiceConnection {
+	static final class DesktopScreen extends Screen implements DefaultLifecycleObserver, ServiceConnection {
 		private final ExecutorService calls = Executors.newSingleThreadExecutor();
 		private final Handler main = new Handler(Looper.getMainLooper());
 		private final Shizuku.UserServiceArgs args;
@@ -82,7 +82,9 @@ public final class DesktopService extends CarAppService {
 			if (code == 421 && result == PackageManager.PERMISSION_GRANTED) authorize();
 		};
 		private IDesktopDisplay remote;
-		private SurfaceContainer pending;
+		private Output callback;
+		private boolean started;
+		private long surfaceRevision;
 		private boolean bound, closed, retryUsed, homePending;
 		private final Runnable retryBinding = this::authorize;
 		private float anchorX = -1, x, y;
@@ -99,7 +101,6 @@ public final class DesktopService extends CarAppService {
 			args = new Shizuku.UserServiceArgs(new ComponentName(ctx, DesktopDisplay.class))
 					.daemon(false).tag(UUID.randomUUID().toString()).processNameSuffix("desktop");
 			getLifecycle().addObserver(this);
-			ctx.getCarService(AppManager.class).setSurfaceCallback(this);
 			Shizuku.addRequestPermissionResultListener(onPermission);
 			Shizuku.addBinderReceivedListenerSticky(onBinder);
 		}
@@ -148,13 +149,14 @@ public final class DesktopService extends CarAppService {
 				homePending = false;
 				input(IDesktopDisplay::showLauncher);
 			}
-			attachPending();
+			updateCallback();
 		}
 
 		@Override
 		public void onServiceDisconnected(ComponentName name) {
 			if (closed) return;
 			remote = null;
+			updateCallback();
 			if (bound) {
 				bound = false;
 				try {
@@ -171,21 +173,53 @@ public final class DesktopService extends CarAppService {
 		}
 
 		@Override
-		public void onSurfaceAvailable(@NonNull SurfaceContainer container) {
-			if (closed) {
-				release(container);
-				return;
-			}
-			release(pending);
-			pending = container;
-			attachPending();
+		public void onStart(@NonNull LifecycleOwner owner) {
+			started = true;
+			updateCallback();
 		}
 
-		private void attachPending() {
+		@Override
+		public void onStop(@NonNull LifecycleOwner owner) {
+			started = false;
+			updateCallback();
+		}
+
+		private void updateCallback() {
+			boolean listen = started && remote != null && !closed;
+			if (listen == (callback != null)) return;
+			callback = listen ? new Output() : null;
+			getCarContext().getCarService(AppManager.class).setSurfaceCallback(callback);
+			if (!listen && !closed) detach(false);
+		}
+
+		// Callbacks from a previous registration may already be in the Binder queue.
+		private final class Output implements SurfaceCallback {
+			@Override
+			public void onSurfaceAvailable(@NonNull SurfaceContainer container) {
+				if (callback == this) attach(container);
+				else release(container);
+			}
+
+			@Override
+			public void onSurfaceDestroyed(@NonNull SurfaceContainer container) {
+				if (callback == this) remove(container);
+				else release(container);
+			}
+
+			@Override
+			public void onClick(float x, float y) {
+				if (callback == this) DesktopScreen.this.onClick(x, y);
+			}
+
+			@Override
+			public void onScroll(float dx, float dy) {
+				if (callback == this) DesktopScreen.this.onScroll(dx, dy);
+			}
+		}
+
+		private void attach(SurfaceContainer container) {
 			var service = remote;
-			var container = pending;
-			if (service == null || container == null) return;
-			pending = null;
+			long revision = ++surfaceRevision;
 			width = container.getWidth();
 			height = container.getHeight();
 			calls.execute(() -> {
@@ -194,14 +228,14 @@ public final class DesktopService extends CarAppService {
 					if (surface == null || !surface.isValid()) return;
 					int id = service.attach(surface, container.getWidth(), container.getHeight(), container.getDpi());
 					main.post(() -> {
-						if (closed || remote != service) return;
+						if (surfaceRevision != revision || remote != service || closed) return;
 						retryUsed = false;
 						setMessage(0);
 						keepDisplayOn();
 					});
 					Log.i("Fermata Desktop ", id, ": ", container.getWidth(), " x ", container.getHeight());
 				} catch (RemoteException | RuntimeException ex) {
-					main.post(() -> { if (!closed && remote == service) fail(ex); });
+					main.post(() -> { if (!closed && remote == service && surfaceRevision == revision) fail(ex); });
 				} finally {
 					release(container);
 				}
@@ -221,8 +255,7 @@ public final class DesktopService extends CarAppService {
 			wakeLock.acquire();
 		}
 
-		@Override
-		public void onClick(float px, float py) {
+		private void onClick(float px, float py) {
 			anchorX = px;
 			finishGesture(MotionEvent.ACTION_UP);
 			input(service -> service.tap(px, py));
@@ -250,8 +283,7 @@ public final class DesktopService extends CarAppService {
 			input(service -> service.touch(action, endX, endY));
 		}
 
-		@Override
-		public void onScroll(float dx, float dy) {
+		private void onScroll(float dx, float dy) {
 			if (width <= 0 || height <= 0 || remote == null) return;
 			if (!dragging) {
 				beginGesture(anchorX < 0 ? width / 2f : anchorX, height / 2f);
@@ -288,8 +320,7 @@ public final class DesktopService extends CarAppService {
 			finishGesture(MotionEvent.ACTION_CANCEL);
 			width = height = 0;
 			anchorX = -1;
-			release(pending);
-			pending = null;
+			surfaceRevision++;
 			var service = remote;
 			if (service != null) calls.execute(() -> {
 				try {
@@ -301,10 +332,23 @@ public final class DesktopService extends CarAppService {
 			});
 		}
 
-		@Override
-		public void onSurfaceDestroyed(@NonNull SurfaceContainer container) {
-			if (!closed) detach(false);
-			release(container);
+		private void remove(SurfaceContainer container) {
+			var service = remote;
+			long revision = surfaceRevision;
+			calls.execute(() -> {
+				try {
+					if (service.detachIfCurrent(container.getSurface())) main.post(() -> {
+						if (surfaceRevision != revision || closed) return;
+						finishGesture(MotionEvent.ACTION_CANCEL);
+						width = height = 0;
+						anchorX = -1;
+					});
+				} catch (RemoteException | RuntimeException ex) {
+					Log.w(ex, "Desktop surface removal failed");
+				} finally {
+					release(container);
+				}
+			});
 		}
 
 		@Override
@@ -313,7 +357,7 @@ public final class DesktopService extends CarAppService {
 			main.removeCallbacks(retryBinding);
 			Shizuku.removeBinderReceivedListener(onBinder);
 			Shizuku.removeRequestPermissionResultListener(onPermission);
-			getCarContext().getCarService(AppManager.class).setSurfaceCallback(null);
+			updateCallback();
 			detach(true);
 			brightness.release(getCarContext());
 			if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();

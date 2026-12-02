@@ -34,6 +34,28 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 	private float lastX, lastY;
 	private Object inputManager;
 	private Method inject, setDisplayId;
+	private final Method getSurfaceId = findSurfaceId();
+	private long outputId;
+
+	// Resolve this platform API only in the Shizuku user service. Binder creates a
+	// fresh Java Surface wrapper for each callback, even for the same producer.
+	private static Method findSurfaceId() {
+		try {
+			return Class.forName("android.hardware.camera2.utils.SurfaceUtils")
+					.getMethod("getSurfaceId", Surface.class);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return null;
+		}
+	}
+
+	private long surfaceId(Surface surface) {
+		if (getSurfaceId == null || surface == null) return 0;
+		try {
+			return (long) getSurfaceId.invoke(null, surface);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return 0;
+		}
+	}
 
 	public DesktopDisplay(Context context) throws PackageManager.NameNotFoundException {
 		shell = context.createPackageContext("com.android.shell", 0);
@@ -45,6 +67,8 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 		try {
 			if (next == null || !next.isValid() || w <= 0 || h <= 0 || dpi <= 0)
 				throw new IllegalArgumentException("Invalid desktop surface");
+			long nextId = surfaceId(next);
+			boolean replace = output == null || nextId == 0 || outputId != nextId;
 			if (display == null) {
 				int flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC |
 						DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY |
@@ -58,14 +82,19 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 				homePending = false;
 			} else {
 				if (width != w || height != h || densityDpi != dpi) display.resize(w, h, dpi);
-				display.setSurface(next);
+				if (replace) display.setSurface(next);
 				if (homePending) {
 					openLauncher(false);
 					homePending = false;
 				}
 			}
-			if (output != null) output.release();
-			output = next;
+			// VirtualDisplay retains the Java Surface passed to setSurface. Keep
+			// that wrapper alive when only the size or density changed.
+			if (replace) {
+				if (output != null) output.release();
+				output = next;
+			}
+			outputId = nextId;
 			width = w;
 			height = h;
 			densityDpi = dpi;
@@ -139,6 +168,17 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 			display.setSurface(null);
 			output.release();
 			output = null;
+		}
+	}
+
+	@Override
+	public synchronized boolean detachIfCurrent(Surface removed) {
+		try {
+			if (output == null || outputId == 0 || surfaceId(removed) != outputId) return false;
+			detachSurface();
+			return true;
+		} finally {
+			if (removed != null && removed != output) removed.release();
 		}
 	}
 

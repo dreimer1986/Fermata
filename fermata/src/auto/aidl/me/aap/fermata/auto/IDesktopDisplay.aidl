@@ -10,5 +10,6 @@ interface IDesktopDisplay {
     void showLauncher() = 4;
     void touch(int action, float x, float y) = 5;
     void detachSurface() = 6;
+    boolean detachIfCurrent(in Surface removed) = 7;
     void destroy() = 16777114;
 }
