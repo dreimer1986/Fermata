@@ -109,7 +109,7 @@
         <service
             android:name="me.aap.fermata.auto.DesktopService"
             android:exported="true"
-            android:icon="@drawable/home"
+            android:icon="@drawable/desktop_launcher"
             android:label="@string/desktop_name">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />

@@ -28,6 +28,8 @@ final class ProjectionRegions {
 	private final WeakHashMap<View, Integer> thickness = new WeakHashMap<>();
 	private WeakReference<Object> owner = new WeakReference<>(null);
 	private Rect insets;
+	private WeakReference<View> unpaddedMap = new WeakReference<>(null);
+	private final Rect mapPadding = new Rect();
 	private Handler handler;
 	private boolean collapsed;
 	private int revision;
@@ -72,12 +74,39 @@ final class ProjectionRegions {
 	private void apply(ViewGroup model) {
 		boolean changed = resize(model, "rail_spacer");
 		changed |= resize(model, "rail");
+		changed |= updateMapPadding(model);
 		if (!changed) return;
 		int w = model.getWidth(), h = model.getHeight();
 		model.forceLayout();
 		model.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
 				View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
 		model.layout(0, 0, w, h);
+	}
+
+	// AA records this view's padding as the map window's decoration insets.
+	// Keep the host's content/cutout insets and all dashboard controls intact.
+	private boolean updateMapPadding(ViewGroup model) {
+		int id = model.getResources().getIdentifier("map", "id", RailSession.HOST);
+		View map = id == 0 ? null : model.findViewById(id);
+		View previous = unpaddedMap.get();
+		boolean removing = collapsed && hideCompletely && map != null;
+		boolean restored = false;
+		if (previous != null && (!removing || previous != map)) {
+			restoreMapPadding();
+			restored = previous == map;
+		}
+		if (!removing || (map.getPaddingLeft() | map.getPaddingTop() |
+				map.getPaddingRight() | map.getPaddingBottom()) == 0) return restored;
+		mapPadding.set(map.getPaddingLeft(), map.getPaddingTop(), map.getPaddingRight(), map.getPaddingBottom());
+		unpaddedMap = new WeakReference<>(map);
+		map.setPadding(0, 0, 0, 0);
+		return true;
+	}
+
+	private void restoreMapPadding() {
+		View map = unpaddedMap.get();
+		if (map != null) map.setPadding(mapPadding.left, mapPadding.top, mapPadding.right, mapPadding.bottom);
+		unpaddedMap.clear();
 	}
 
 	private boolean resize(ViewGroup model, String name) {
@@ -142,6 +171,7 @@ final class ProjectionRegions {
 		owner.clear();
 		handler = null;
 		insets = null;
+		restoreMapPadding();
 		thickness.clear();
 	}
 }
