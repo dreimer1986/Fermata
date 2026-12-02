@@ -251,7 +251,7 @@ public class FullscreenService extends CarAppService {
 				});
 			}
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
-					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
+					IconCompat.createWithResource(getCarContext(), R.drawable.car_control_back)).build())
 					.setOnClickListener(() -> {
 						if (ui != null) ui.back();
 					}).build();

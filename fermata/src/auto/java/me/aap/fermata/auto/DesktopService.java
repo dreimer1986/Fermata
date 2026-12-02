@@ -335,10 +335,10 @@ public final class DesktopService extends CarAppService {
 						(message == R.string.desktop_failed) ? this::restartDisplay : null);
 			}
 			var back = new Action.Builder().setIcon(new CarIcon.Builder(
-					IconCompat.createWithResource(getCarContext(), R.drawable.back)).build())
+					IconCompat.createWithResource(getCarContext(), R.drawable.car_control_back)).build())
 					.setOnClickListener(() -> input(IDesktopDisplay::back)).build();
 			var apps = new Action.Builder().setIcon(new CarIcon.Builder(
-					IconCompat.createWithResource(getCarContext(), R.drawable.home)).build())
+					IconCompat.createWithResource(getCarContext(), R.drawable.car_control_home)).build())
 					.setOnClickListener(() -> {
 						finishGesture(MotionEvent.ACTION_CANCEL);
 						anchorX = -1;

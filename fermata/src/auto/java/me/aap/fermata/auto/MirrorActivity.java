@@ -194,7 +194,7 @@ public class MirrorActivity extends LegacyCarActivity implements SurfaceHolder.C
 			setY(pad);
 
 			var iconPad = iconSize / 4;
-			var icons = new int[]{R.drawable.home, R.drawable.back, R.drawable.aa_rail};
+			var icons = new int[]{R.drawable.car_control_home, R.drawable.car_control_back, R.drawable.aa_rail};
 			for (var icon : icons) {
 				var v = new AppCompatImageView(ctx);
 				addView(v);

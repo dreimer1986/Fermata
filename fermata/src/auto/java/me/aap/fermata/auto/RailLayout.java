@@ -67,6 +67,7 @@ final class RailLayout {
 			grip = new TextView(root.getContext());
 			grip.setTag(HANDLE);
 			grip.setFocusable(true);
+			grip.setAlpha(0.5f);
 			grip.setGravity(Gravity.CENTER);
 			grip.setTextSize(15);
 			grip.setTextColor(Color.WHITE);

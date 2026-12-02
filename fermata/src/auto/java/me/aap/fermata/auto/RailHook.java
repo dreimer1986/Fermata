@@ -43,6 +43,7 @@ final class RailHook {
 					int version = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionCode;
 					regions = ProjectionRegions.forHost(app.getClassLoader(), version);
 					if (regions == null) return;
+					installControlOpacity(app.getClassLoader(), version);
 					var controller = regions;
 					XposedBridge.hookMethod(controller.cornerRadius, new XC_MethodHook() {
 						@Override
@@ -116,4 +117,53 @@ final class RailHook {
 			}
 		});
 	}
+	// AA paints the floating circle separately from the icon supplied by Fermata.
+	private static void installControlOpacity(ClassLoader loader, int version) {
+		try {
+			String[] types = switch (version) {
+				case 177663684 -> new String[]{"ggo", "fxt", "hns"};
+				case 182664604 -> new String[]{"gng", "gcp", "hyu"};
+				case 183164844 -> new String[]{"gsg", "ggv", "ifc"};
+				default -> null;
+			};
+			if (types == null) return;
+			Class<?> button = loader.loadClass("com.google.android.apps.auto.components.apphost.view.widgets.common.ActionButtonView");
+			Class<?> model = loader.loadClass(types[1]);
+			var bind = button.getDeclaredMethod("a", loader.loadClass(types[0]), model, loader.loadClass(types[2]));
+			var carIcon = model.getField("e");
+			var icon = carIcon.getType().getDeclaredMethod("getIcon");
+			// IconCompat stores a resource icon's fully qualified resource name here.
+			var value = icon.getReturnType().getDeclaredField("c");
+			value.setAccessible(true);
+			String prefix = me.aap.fermata.BuildConfig.APPLICATION_ID + ":drawable/";
+			var controls = java.util.Set.of(prefix + "car_control_home", prefix + "car_control_back", prefix + "aa_rail");
+			XposedBridge.hookMethod(bind, new XC_MethodHook() {
+				private final java.util.WeakHashMap<android.graphics.drawable.Drawable, Integer> previous = new java.util.WeakHashMap<>();
+
+				@Override
+				protected void beforeHookedMethod(MethodHookParam param) {
+					var background = ((View) param.thisObject).getBackground();
+					Integer alpha = previous.remove(background);
+					if (alpha != null) background.setAlpha(alpha);
+				}
+
+				@Override
+				protected void afterHookedMethod(MethodHookParam param) throws Throwable {
+					if (param.hasThrowable()) return;
+					Object source = carIcon.get(param.args[1]);
+					Object compat = source == null ? null : icon.invoke(source);
+					if (compat == null || !(value.get(compat) instanceof String name) || !controls.contains(name)) return;
+					var background = ((View) param.thisObject).getBackground();
+					if (background == null) return;
+					background.mutate();
+					int alpha = background.getAlpha();
+					previous.put(background, alpha);
+					background.setAlpha(Math.round(alpha * 0.5f));
+				}
+			});
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError err) {
+			XposedBridge.log(err);
+		}
+	}
+
 }
