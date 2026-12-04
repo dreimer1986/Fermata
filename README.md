@@ -46,6 +46,8 @@ The launcher entries differ in what they draw and where they draw it. The table 
 
 In fullscreen, tap **⋯** to show the available navigation buttons and tap it again to hide them. The menu works without Xposed and does not request a sidebar resize. Turn off **Group fullscreen controls under one menu button** in the Android Auto interface settings to keep the buttons visible.
 
+**Start fullscreen with the Android Auto sidebar collapsed** sets the initial position for the three fullscreen entries. It defaults to off and uses the same optional Xposed hook as the sidebar button. A manual toggle takes priority during the session and for 90 seconds after leaving fullscreen, so returning from the reversing camera restores your choice. Entering a regular Fermata mode clears this temporary choice.
+
 On the phone, open Fermata's Android Auto interface settings to choose **Start app for mirroring**. Both phone mirrors and Desktop open the app picker by default and share the same optional startup app. **Dim phone display to minimum while mirroring** applies to those same three entries. Grant Android's permission to modify system settings to use dimming. Fermata restores the previous brightness settings after the session.
 
 ### How much fullscreen space is available?

@@ -731,6 +731,11 @@ public class SettingsFragment extends MainActivityFragment
 					o.pref = MainActivityPrefs.AA_RAIL_HANDLE;
 				});
 				ps.addBooleanPref(o -> {
+					o.title = R.string.aa_rail_start_collapsed;
+					o.store = MainActivityPrefs.get();
+					o.pref = MainActivityPrefs.AA_RAIL_START_COLLAPSED;
+				});
+				ps.addBooleanPref(o -> {
 					o.title = R.string.aa_square_corners;
 					o.store = MainActivityPrefs.get();
 					o.pref = MainActivityPrefs.AA_SQUARE_CORNERS;

@@ -71,16 +71,17 @@ final class ProjectionRegions {
 	}
 
 	/** Resize fixed axes only. Adjacent match-constraint regions expand in the same pass. */
-	private void apply(ViewGroup model) {
+	private boolean apply(ViewGroup model) {
 		boolean changed = resize(model, "rail_spacer");
 		changed |= resize(model, "rail");
 		changed |= updateMapPadding(model);
-		if (!changed) return;
+		if (!changed) return false;
 		int w = model.getWidth(), h = model.getHeight();
 		model.forceLayout();
 		model.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
 				View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
 		model.layout(0, 0, w, h);
+		return true;
 	}
 
 	// AA records this view's padding as the map window's decoration insets.
@@ -138,13 +139,34 @@ final class ProjectionRegions {
 	}
 
 	synchronized void setAppearance(boolean hide, boolean fully, boolean squared) {
-		if (collapsed == hide && hideCompletely == fully && square == squared) return;
+		if (collapsed == hide && hideCompletely == fully && square == squared) {
+			Object current = owner.get();
+			if (current != null && hide) {
+				int expected = revision;
+				handler.post(() -> repairIfChanged(current, expected));
+			}
+			return;
+		}
 		hideCompletely = fully;
 		square = squared;
 		collapsed = hide;
 		Object current = owner.get();
 		int expected = ++revision;
 		if (current != null) handler.post(() -> refresh(current, expected));
+	}
+
+	private void repairIfChanged(Object current, int expected) {
+		synchronized (this) {
+			if (current != owner.get() || expected != revision) return;
+			try {
+				var model = (ViewGroup) root.get(current);
+				if (model == null || model.getWidth() == 0 || model.getHeight() == 0 || !apply(model)) return;
+			} catch (IllegalAccessException ex) {
+				Log.w("FermataRail", "Could not check restored sidebar layout", ex);
+				return;
+			}
+		}
+		refresh(current, expected);
 	}
 
 	private void refresh(Object current, int expected) {

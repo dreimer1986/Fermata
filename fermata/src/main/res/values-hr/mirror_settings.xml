@@ -7,4 +7,5 @@
     <string name="aa_square_corners">Ravni kutovi na cijelom zaslonu u Android Auto (test Xposed)</string>
     <string name="aa_rail_toggle">Prikaži ili sakrij traku Android Auto</string>
     <string name="aa_compact_controls">Grupiraj kontrole cijelog zaslona pod jedan gumb izbornika</string>
+    <string name="aa_rail_start_collapsed">Sažmi bočnu traku Android Auta pri pokretanju cijelog zaslona</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="aa_square_corners">Прямые углы в полноэкранном режиме Android Auto (тест Xposed)</string>
     <string name="aa_rail_toggle">Показать или скрыть панель Android Auto</string>
     <string name="aa_compact_controls">Сгруппировать элементы управления в полноэкранном режиме в одной кнопке меню</string>
+    <string name="aa_rail_start_collapsed">Сворачивать боковую панель Android Auto при запуске в полноэкранном режиме</string>
 </resources>

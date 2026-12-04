@@ -7,4 +7,5 @@
     <string name="aa_square_corners">Cantos retos em ecrã inteiro no Android Auto (teste Xposed)</string>
     <string name="aa_rail_toggle">Mostrar ou ocultar a barra do Android Auto</string>
     <string name="aa_compact_controls">Agrupar os controlos de ecrã inteiro num botão de menu</string>
+    <string name="aa_rail_start_collapsed">Recolher a barra lateral do Android Auto ao iniciar em ecrã inteiro</string>
 </resources>

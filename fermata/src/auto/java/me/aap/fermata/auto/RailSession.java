@@ -37,6 +37,10 @@ final class RailSession {
 	private static final Set<Object> screens = new HashSet<>();
 	private static ResultReceiver toggle;
 	private static boolean collapsed, hideCompletely, hostReady, squarePublished;
+	// Restore the host immediately on exit, but retain the user's choice across a brief interruption.
+	private static final long RETURN_WINDOW_MS = 90_000;
+	private static long lastExit;
+	private static Boolean manualCollapse;
 	static final int HOST_READY = 2;
 
 	static MessageTemplate message(Screen screen, String text, Runnable restart) {
@@ -86,6 +90,7 @@ final class RailSession {
 	}
 
 	private static void setCollapsed(boolean hide, boolean fully) {
+		manualCollapse = hide;
 		collapsed = hide;
 		hideCompletely = fully;
 		relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
@@ -145,6 +150,8 @@ final class RailSession {
 		squarePublished = square;
 
 		if (!active) {
+			if (!screens.isEmpty()) manualCollapse = null;
+			if (toggle != null) lastExit = SystemClock.elapsedRealtime();
 			hostReady = false;
 			hideCompletely = false;
 			if (collapsed) Log.i("AA rail: restoring on session exit");
@@ -152,6 +159,11 @@ final class RailSession {
 			collapsed = false;
 			toggle = null;
 		} else if (toggle == null) {
+			if (SystemClock.elapsedRealtime() - lastExit > RETURN_WINDOW_MS) manualCollapse = null;
+			collapsed = manualCollapse != null ? manualCollapse
+					: MainActivityPrefs.get().getBooleanPref(MainActivityPrefs.AA_RAIL_START_COLLAPSED);
+			hideCompletely = collapsed;
+			if (collapsed) relayoutUntil = SystemClock.uptimeMillis() + RELAYOUT_GRACE_MS;
 			toggle = new ResultReceiver(main) {
 				@Override
 				protected void onReceiveResult(int result, Bundle unused) {
@@ -171,7 +183,7 @@ final class RailSession {
 		}
 		FermataApplication.get().sendBroadcast(new Intent(ACTION).setPackage(HOST)
 				.putExtra("inAppControl", hostReady).putExtra("square", square).putExtra("hideCompletely", hideCompletely)
-				.putExtra("toggle", toggle).putExtra("collapsed", collapsed));
+				.putExtra("toggle", toggle).putExtra("collapsed", collapsed && hostReady));
 		if (active || square) main.postDelayed(heartbeat, 4000);
 	}
 }
