@@ -83,7 +83,9 @@ public final class DesktopService extends CarAppService {
 		};
 		private IDesktopDisplay remote;
 		private Output callback;
-		private boolean started;
+		private boolean started, resumed, recoveringOutput;
+		private long pausedRevision = -1;
+		private final Runnable outputCheck = this::checkOutput;
 		private long surfaceRevision;
 		private boolean bound, closed, retryUsed, homePending;
 		private final Runnable retryBinding = this::authorize;
@@ -140,6 +142,7 @@ public final class DesktopService extends CarAppService {
 		}
 
 		private void restartDisplay() {
+			recoveringOutput = false;
 			main.removeCallbacks(retryBinding);
 			retryUsed = false;
 			if (remote != null) {
@@ -209,6 +212,66 @@ public final class DesktopService extends CarAppService {
 			updateCallback();
 		}
 
+		@Override
+		public void onPause(@NonNull LifecycleOwner owner) {
+			resumed = false;
+			pausedRevision = surfaceRevision;
+			main.removeCallbacks(outputCheck);
+		}
+
+		@Override
+		public void onResume(@NonNull LifecycleOwner owner) {
+			resumed = true;
+			recoveringOutput = false;
+			// A camera overlay can pause the screen without destroying its old Surface.
+			// Ask AA for its current producer once when it supplied no replacement.
+			if (pausedRevision == surfaceRevision && width > 0 && callback != null && message == 0) {
+				reconnectOutput();
+			} else scheduleCheck();
+			pausedRevision = -1;
+		}
+
+		private void scheduleCheck() {
+			main.removeCallbacks(outputCheck);
+			if (resumed && callback != null && width > 0 && message == 0)
+				main.postDelayed(outputCheck, 4000);
+		}
+
+		private void checkOutput() {
+			var service = remote;
+			if (!resumed || callback == null || service == null || closed) return;
+			long revision = surfaceRevision;
+			calls.execute(() -> {
+				boolean active;
+				try {
+					active = service.hasActiveOutput();
+				} catch (RemoteException | RuntimeException ex) {
+					Log.w(ex, "Checking desktop display");
+					active = false;
+				}
+				boolean healthy = active;
+				main.post(() -> {
+					if (!resumed || closed || callback == null || revision != surfaceRevision || remote != service) return;
+					if (healthy) {
+						recoveringOutput = false;
+						scheduleCheck();
+					} else if (recoveringOutput) {
+						resetOutput();
+						setMessage(R.string.desktop_failed);
+					} else {
+						recoveringOutput = true;
+						Log.w("Desktop output lost while visible");
+						reconnectOutput();
+					}
+				});
+			});
+		}
+
+		private void reconnectOutput() {
+			resetOutput();
+			updateCallback();
+		}
+
 		private void resetOutput() {
 			main.removeCallbacks(surfaceTimeout);
 			if (callback == null) return;
@@ -270,6 +333,7 @@ public final class DesktopService extends CarAppService {
 						main.removeCallbacks(surfaceTimeout);
 						retryUsed = false;
 						setMessage(0);
+						scheduleCheck();
 						keepDisplayOn();
 					});
 					Log.i("Fermata Desktop ", id, ": ", container.getWidth(), " x ", container.getHeight());
@@ -360,6 +424,7 @@ public final class DesktopService extends CarAppService {
 		}
 
 		private void detach(boolean ending) {
+			main.removeCallbacks(outputCheck);
 			brightness.release(getCarContext());
 			if (wakeLock != null) {
 				if (wakeLock.isHeld()) wakeLock.release();
@@ -374,7 +439,7 @@ public final class DesktopService extends CarAppService {
 				try {
 					if (ending) service.close();
 					else service.detachSurface();
-				} catch (RemoteException ex) {
+				} catch (RemoteException | RuntimeException ex) {
 					Log.w(ex, "Desktop already disconnected");
 				}
 			});
@@ -390,6 +455,11 @@ public final class DesktopService extends CarAppService {
 						finishGesture(MotionEvent.ACTION_CANCEL);
 						width = height = 0;
 						anchorX = -1;
+						main.removeCallbacks(outputCheck);
+						if (started && callback != null && message == 0) {
+							main.removeCallbacks(surfaceTimeout);
+							main.postDelayed(surfaceTimeout, START_TIMEOUT_MS);
+						}
 					});
 				} catch (RemoteException | RuntimeException ex) {
 					Log.w(ex, "Desktop surface removal failed");

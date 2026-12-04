@@ -9,6 +9,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.Binder;
 import android.os.SystemClock;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.MotionEvent;
@@ -72,6 +73,7 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 			if (next == null || !next.isValid() || w <= 0 || h <= 0 || dpi <= 0)
 				throw new IllegalArgumentException("Invalid desktop surface");
 			long nextId = surfaceId(next);
+			if (display != null && !display.getDisplay().isValid()) close();
 			boolean replace = output == null || nextId == 0 || outputId != nextId;
 			if (display == null) {
 				int flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC |
@@ -160,6 +162,17 @@ public final class DesktopDisplay extends IDesktopDisplay.Stub {
 		} finally {
 			if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) downTime = 0;
 			Binder.restoreCallingIdentity(identity);
+		}
+	}
+
+	@Override
+	public synchronized boolean hasActiveOutput() {
+		long token = Binder.clearCallingIdentity();
+		try {
+			return display != null && display.getDisplay().isValid() && output != null
+					&& output.isValid() && display.getDisplay().getState() != Display.STATE_OFF;
+		} finally {
+			Binder.restoreCallingIdentity(token);
 		}
 	}
 
