@@ -27,6 +27,28 @@ Supported features:
 
 ## Android Auto in this fork
 
+### Before installing: will Android Auto list this APK?
+
+Check **Android Auto → Customize launcher** on the phone for the entry you want to use. Installing the APK is enough to open Fermata on the phone. The car launcher makes its own eligibility decision. Seeing the media entry alone does not establish that Desktop or the fullscreen entries are available. Google documents a trusted-source requirement for real vehicles and explicitly excludes Android for Cars App Library apps from the developer-mode “unknown sources” exception. [Android Auto testing requirements](https://developer.android.com/training/cars/testing#unknown-sources)
+
+**Choose a method for your phone, Android version and Android Auto version.** The maintenance target for this fork is the maintainer’s rooted Pixel 7 Pro and head unit. Making the fork visible on other configurations is the responsibility of the person installing it. The following compatibility information comes from the respective projects unless marked as a vehicle report.
+
+| Project | Requirements and limits |
+| --- | --- |
+| AAAD | Root-free catalog installer. Check which Fermata build the catalog offers before assuming it includes this fork. AAAD versions before 2.0 are incompatible with Android 14 and later. Its maintainers describe Android 14+ support in AAAD 2.x as uncertain. [AAAD compatibility notes](https://github.com/shmykelsa/AAAD#readme) |
+| AA Mods | The project lists sideloaded car apps as a feature and specifies **Android Auto 17.6**, a rooted phone and Vector. 17.6 refers to Android Auto, independently of the phone’s Android version. [AA Mods requirements](https://github.com/ImNoammm/aa-mods#getting-it) |
+| BetterKnownInstalled | Boot-time installation metadata module for rooted devices using Magisk, KernelSU or APatch. **On the maintainer’s Pixel, reboot after each Fermata update** for reliable launcher discovery. [BetterKnownInstalled](https://github.com/Pixel-Props/BetterKnownInstalled#readme) |
+| KingInstaller | Its releases describe classic system-installer, Shizuku and root options. Which works depends on the device firmware. One community report describes Fermata 2.0.2 on a Galaxy S26 with AA 18.0. That report covers that combination only. [KingInstaller releases](https://github.com/fcaronte/KingInstaller/releases) · [Fermata vehicle reports](https://github.com/AndreyPavlenko/Fermata/discussions/847) |
+| XLauncher Unlocked | An older root/Xposed option whose release notes name Fermata. Compatibility with current AA versions is unverified here. This is separate from the Xposed module bundled with Fermata for fullscreen layout. [XLauncher Unlocked releases](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked/releases) |
+
+**Why a “Play Store” checkbox may be insufficient:** Android tracks the installer of record and the package that requested installation separately. KingInstaller labels these fields **Installed by** and **Requested by**. A Shizuku-backed install can show Google Play Store for the first field and Android Shell (`com.android.shell`) for the second. Modern AA versions can still omit that installation. The wording visible in phone settings varies by firmware. [Android install-source API](https://developer.android.com/reference/android/content/pm/InstallSourceInfo) · [KingInstaller’s compatibility notes](https://github.com/fcaronte/KingInstaller/releases)
+
+**Distribution:** This fork distributes its APK on GitHub. The earlier Play internal-test approach (up to 100 testers) is unavailable for this fork. The maintainer does not offer tester slots, arrange publication through another account, or plan a Play-specific build of the Shizuku and Xposed features. Google still offers internal testing and describes its review conditions separately. [Play Console internal testing](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en)
+
+Reports of other working methods are welcome. Include the phone model, Android and AA versions, fork release, root status, installer version, and which entries actually appeared on the head unit. [Report a configuration](https://github.com/dreimer1986/Fermata/issues)
+
+### Which mode should I open?
+
 The launcher entries differ in what they draw and where they draw it. The table assumes Android Auto already lists Fermata on the head unit. [Download a fork release](https://github.com/dreimer1986/Fermata/releases/latest).
 
 | Entry | What you see | Required for this mode |
@@ -56,6 +78,8 @@ The emulator phone was **3120 × 1440** in landscape. A 16:9 video fits into **2
 The figures use an original 1080p test clip with text drawn by the Android player used for this comparison. The phone-mirror images were captured using Android MediaProjection with the same virtual-display settings as Fermata. The desktop images came from this fork's Shizuku desktop service. The gray areas show space outside the app on a **1920 × 1080** head unit. The split pane is an illustrative **1152 × 1050**. The fullscreen sizes below were measured in the vehicle. The captures precede AA transport encoding, which can also affect sharpness.
 
 ### What Shizuku and Xposed enable
+
+On the first launch of the Android Auto build on the phone, Fermata checks whether it can reach Shizuku, whether access is granted, and whether the AA host confirms its fullscreen hook. It shows a one-time notice if a feature is unavailable or unconfirmed. A stopped AA host cannot answer the check. You can dismiss the notice and use the player. Desktop shows setup guidance if Shizuku is unavailable. The fullscreen sidebar button appears once the host confirms support.
 
 * **Shizuku** gives the Desktop service the privileges to create and resize the virtual display, launch apps on it and send touch input to that display. Shizuku can run with shell privileges through ADB or with root. If you start it through ADB, start it again after rebooting the phone.
 * **Xposed** lets Fermata change the layout drawn by Android Auto. On the tested rooted Pixel, LSPosed loads the Fermata module into Android Auto. In any of the three fullscreen entries, the sidebar button can then collapse and restore the AA navigation bar. A separate setting makes the app corners square. The hook also halves the opacity of the circular backgrounds behind Fermata's navigation buttons. The supported AA version codes are `177663684`, `182664604` and `183164844`. The regular and split-screen layouts keep the standard AA bar.
