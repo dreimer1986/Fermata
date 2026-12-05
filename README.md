@@ -67,6 +67,8 @@ The launcher entries differ in what they draw and where they draw it. The table 
 
 Upstream 2.0.2 offers phone mirroring in the regular AA pane. Its source includes the fullscreen mirror service, but disables the template declaration used to expose it. This fork restores that entry and adds two ways to draw directly at the car surface size: **Fermata FS** for the player itself, and **Fermata Desktop** for independently launched Android apps.
 
+**Steering-wheel controls.** In the maintainer’s Smart #1 with a Pixel 7 Pro (Android 17, Android Auto 18.3), the steering-wheel controls worked in all six modes: Fermata, Mirror and Desktop, each in its regular and fullscreen view. For example, pressing the next-track button advanced to the next YouTube video even with looping enabled. The role of Fermata Media Service in handling that input on this setup is unknown. [Maintainer’s vehicle report](https://github.com/AndreyPavlenko/Fermata/issues/854#issuecomment-7438348211)
+
 ![The same 16:9 test film occupies part of a split pane in Mirror, a larger rectangle in FS Mirror, and almost the entire head unit in Desktop.](docs/images/mirror-modes.webp)
 
 | Mode | When to choose it | Trade-off |
