@@ -33,6 +33,8 @@ Check **Android Auto → Customize launcher** on the phone for the entry you wan
 
 A community analysis of **Android Auto 17.7** explains why only **Fermata Media Service** may appear. AA checks that entry as a media service and checks Fermata Auto and Fermata Mirror separately as projection apps. On that version, enabling “Unknown sources” can admit the media service while leaving the projection entries hidden. The same analysis found that a developer head unit can give different launcher results from a production head unit. Verify the entries on the vehicle you intend to use. [Fermata discussion #847](https://github.com/AndreyPavlenko/Fermata/discussions/847)
 
+**Vehicle report · Pixel 7 Pro, Android 17, Android Auto 18.3, BetterKnownInstalled.** After a Fermata update, the maintainer has repeatedly seen only **Fermata Media Service** in the car launcher before rebooting the phone. After the reboot, the usual Fermata entries appeared and the Media Service icon disappeared. If you see only the media icon on this setup, reboot the phone and check the car launcher again. Upstream disabled **FS Mirror** in 2.0.2 because it conflicted with MediaService starting with AA 17.3. This fork re-enables FS Mirror. [Upstream 2.0.2 release notes](https://github.com/AndreyPavlenko/Fermata/releases/tag/2.0.2)
+
 **Choose a method for your phone, Android version and Android Auto version.** The maintenance target for this fork is the maintainer’s rooted Pixel 7 Pro and head unit. Making the fork visible on other configurations is the responsibility of the person installing it. The following compatibility information comes from the respective projects unless marked as a vehicle report.
 
 | Project | Requirements and limits |
