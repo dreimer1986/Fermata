@@ -70,6 +70,11 @@ final class RailHook {
 				var receiver = new BroadcastReceiver() {
 					@Override
 					public void onReceive(Context ctx, Intent intent) {
+						if (ModuleProbe.ACTION.equals(intent.getAction())) {
+							ResultReceiver reply = intent.getParcelableExtra(ModuleProbe.REPLY);
+							if (reply != null) reply.send(ModuleProbe.READY, null);
+							return;
+						}
 						ResultReceiver toggle = intent.getParcelableExtra("toggle");
 						main.removeCallbacks(expired);
 						boolean square = intent.getBooleanExtra("square", false);
@@ -80,6 +85,7 @@ final class RailHook {
 					}
 				};
 				var filter = new IntentFilter(RailSession.ACTION);
+				filter.addAction(ModuleProbe.ACTION);
 				if (Build.VERSION.SDK_INT >= 33)
 					app.registerReceiver(receiver, filter, RailSession.PERMISSION, main, Context.RECEIVER_EXPORTED);
 				else {
