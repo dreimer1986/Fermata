@@ -31,6 +31,8 @@ Supported features:
 
 Check **Android Auto → Customize launcher** on the phone for the entry you want to use. Installing the APK is enough to open Fermata on the phone. The car launcher makes its own eligibility decision. Seeing the media entry alone does not establish that Desktop or the fullscreen entries are available. Google documents a trusted-source requirement for real vehicles and explicitly excludes Android for Cars App Library apps from the developer-mode “unknown sources” exception. [Android Auto testing requirements](https://developer.android.com/training/cars/testing#unknown-sources)
 
+A community analysis of **Android Auto 17.7** explains why only **Fermata Media Service** may appear. AA checks that entry as a media service and checks Fermata Auto and Fermata Mirror separately as projection apps. On that version, enabling “Unknown sources” can admit the media service while leaving the projection entries hidden. The same analysis found that a developer head unit can give different launcher results from a production head unit. Verify the entries on the vehicle you intend to use. [Fermata discussion #847](https://github.com/AndreyPavlenko/Fermata/discussions/847)
+
 **Choose a method for your phone, Android version and Android Auto version.** The maintenance target for this fork is the maintainer’s rooted Pixel 7 Pro and head unit. Making the fork visible on other configurations is the responsibility of the person installing it. The following compatibility information comes from the respective projects unless marked as a vehicle report.
 
 | Project | Requirements and limits |
@@ -85,6 +87,14 @@ On the first launch of the Android Auto build on the phone, Fermata checks wheth
 * **Xposed** lets Fermata change the layout drawn by Android Auto. On the tested rooted Pixel, LSPosed loads the Fermata module into Android Auto. In any of the three fullscreen entries, the sidebar button can then collapse and restore the AA navigation bar. A separate setting makes the app corners square. The hook also halves the opacity of the circular backgrounds behind Fermata's navigation buttons. The supported AA version codes are `177663684`, `182664604` and `183164844`. The regular and split-screen layouts keep the standard AA bar.
 * **Both together** give you the independent Desktop plus the sidebar and corner controls. Shizuku alone gives Desktop the full area AA normally allocates. Xposed alone enables the layout controls in Fermata FS and FS Fermata Mirror. Normal media playback and Fermata's own interface work independently of both.
 * **Phone mirroring** uses Android's MediaProjection screen capture. For input into other apps, Fermata can use its accessibility service or forward events through Xposed when enabled for the target app. Capturing the phone screen itself requires neither Shizuku nor Xposed.
+
+**Whole-phone screen capture over ADB.** For **Fermata Mirror** and **FS Fermata Mirror**, connect the phone to a computer authorized for USB debugging. With this fork’s APK installed, run the following command on the computer to allow screen projection for Fermata.
+
+```sh
+adb shell appops set me.aap.fermata.auto.dear.google.why PROJECT_MEDIA allow
+```
+
+Open either Mirror entry. If Android asks what to share, select **Entire screen** to keep mirroring when you switch apps. Desktop draws on a separate virtual display and works independently of this permission.
 
 In fullscreen, tap **⋯** to show the available navigation buttons and tap it again to hide them. The menu works without Xposed and does not request a sidebar resize. Turn off **Group fullscreen controls under one menu button** in the Android Auto interface settings to keep the buttons visible.
 
