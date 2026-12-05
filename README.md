@@ -19,7 +19,12 @@ Supported features:
 * Configure audio effects for individual tracks and folders
 * Configure playback speed for individual tracks and folders
 * Customizable titles and subtitles
-* Support for Android Auto
+* Android Auto support, with these additions in this fork:
+  * Open Fermata’s own player in fullscreen at the size Android Auto provides. Use the car keyboard for text entry while the phone display can sleep.
+  * Mirror the phone in the regular app area or use the restored **FS Fermata Mirror** for fullscreen mirroring.
+  * Run compatible Android apps on a separate **Fermata Desktop** sized to the available car display. Desktop requires Shizuku and can recover its display after interruptions such as the reversing camera.
+  * Choose an app at startup or set a shared default app for Mirror and Desktop. Optionally dim the phone display during either session.
+  * Group fullscreen navigation controls under a single button. With Xposed on supported Android Auto versions, you can also collapse and restore the sidebar, start with it collapsed, and use square corners.
 * Support for Android TV
 * Show favorites and playlists on Android TV home screen
 * Pluggable media engines: MediaPlayer, ExoPlayer and VLC
