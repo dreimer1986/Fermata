@@ -41,9 +41,10 @@ final class RailHook {
 				if (!RailSession.HOST.equals(app.getPackageName())) return;
 				try {
 					int version = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionCode;
-					regions = ProjectionRegions.forHost(app.getClassLoader(), version);
-					if (regions == null) return;
-					installControlOpacity(app.getClassLoader(), version);
+					var profile = RailProfile.forHost(app, version);
+					if (profile == null) return;
+					regions = profile.regions;
+					installControlOpacity(app.getClassLoader(), profile);
 					var controller = regions;
 					XposedBridge.hookMethod(controller.cornerRadius, new XC_MethodHook() {
 						@Override
@@ -99,7 +100,7 @@ final class RailHook {
 				new XC_MethodHook() {
 			@Override
 			protected void afterHookedMethod(MethodHookParam param) {
-				if (param.hasThrowable() || !(param.getResult() instanceof View result)) return;
+				if (regions == null || param.hasThrowable() || !(param.getResult() instanceof View result)) return;
 				try {
 					var resources = result.getResources();
 					int id = (int) param.args[0];
@@ -124,19 +125,11 @@ final class RailHook {
 		});
 	}
 	// AA paints the floating circle separately from the icon supplied by Fermata.
-	private static void installControlOpacity(ClassLoader loader, int version) {
+	private static void installControlOpacity(ClassLoader loader, RailProfile profile) {
 		try {
-			String[] types = switch (version) {
-				case 177663684 -> new String[]{"ggo", "fxt", "hns"};
-				case 182664604 -> new String[]{"gng", "gcp", "hyu"};
-				case 183164844 -> new String[]{"gsg", "ggv", "ifc"};
-				case 183164954 -> new String[]{"gtf", "ghg", "ihz"};
-				default -> null;
-			};
-			if (types == null) return;
 			Class<?> button = loader.loadClass("com.google.android.apps.auto.components.apphost.view.widgets.common.ActionButtonView");
-			Class<?> model = loader.loadClass(types[1]);
-			var bind = button.getDeclaredMethod("a", loader.loadClass(types[0]), model, loader.loadClass(types[2]));
+			Class<?> model = loader.loadClass(profile.buttonModel);
+			var bind = button.getDeclaredMethod("a", loader.loadClass(profile.buttonContext), model, loader.loadClass(profile.buttonStyle));
 			var carIcon = model.getField("e");
 			var icon = carIcon.getType().getDeclaredMethod("getIcon");
 			// IconCompat stores a resource icon's fully qualified resource name here.

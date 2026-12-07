@@ -34,27 +34,30 @@ final class ProjectionRegions {
 	private boolean collapsed;
 	private int revision;
 
-	static ProjectionRegions forHost(ClassLoader loader, int version) throws ReflectiveOperationException {
-		return switch (version) {
-			case 177663684 -> new ProjectionRegions(loader.loadClass("nxj"), loader.loadClass("nxi"), "z", "L", "dz");
-			case 182664604 -> new ProjectionRegions(loader.loadClass("owh"), loader.loadClass("owg"), "A", "N", "dz");
-			case 183164844 -> new ProjectionRegions(loader.loadClass("peo"), loader.loadClass("pen"), "B", "O", "dw");
-			case 183164954 -> new ProjectionRegions(loader.loadClass("pix"), loader.loadClass("piw"), "B", "P", "fd");
-			default -> null;
-		};
-	}
-
 	ProjectionRegions(Class<?> type, Class<?> window, String collect, String notify, String onDisconnect) throws ReflectiveOperationException {
 		cornerRadius = type.getMethod("e", window);
 		appWindows = new HashSet<>();
 		// Activity, immersive, map, map compat and activity compat in the supported layouts.
-		for (String field : new String[]{"a", "d", "s", "t", "u"}) appWindows.add(window.getField(field).get(null));
+		String[] fields = {"a", "d", "s", "t", "u"};
+		String[] expected = {"ACTIVITY", "IMMERSIVE", "MAP", "MAP_COMPAT", "ACTIVITY_COMPAT"};
+		for (int i = 0; i < fields.length; i++) {
+			Object value = window.getField(fields[i]).get(null);
+			if (!(value instanceof Enum<?> entry) || !expected[i].equals(entry.name()))
+				throw new NoSuchFieldException("Unexpected window type: " + fields[i]);
+			appWindows.add(value);
+		}
 		root = type.getField("n");
 		displayId = type.getField("o");
 		primary = displayId.getType().getField("a").get(null);
 		rebuild = type.getMethod(collect, Rect.class);
 		requestRelayout = type.getMethod(notify);
 		disconnect = type.getMethod(onDisconnect);
+		if (!ViewGroup.class.isAssignableFrom(root.getType()) ||
+				!displayId.getType().getName().equals("com.google.android.gms.car.display.CarDisplayId") ||
+				!displayId.getType().isInstance(primary) || cornerRadius.getReturnType() != int.class ||
+				rebuild.getReturnType() != void.class || requestRelayout.getReturnType() != void.class ||
+				disconnect.getReturnType() != void.class)
+			throw new NoSuchMethodException("Unexpected AA display layout signatures");
 	}
 
 	synchronized void beforeRebuild(Object next, Rect currentInsets) throws IllegalAccessException {

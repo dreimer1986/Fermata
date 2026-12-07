@@ -24,6 +24,7 @@
         android:required="true" />
 
     <queries>
+        <package android:name="${applicationId}.layoutprofiles" />
         <package android:name="com.google.android.projection.gearhead" />
         <intent>
             <action android:name="android.intent.action.MAIN" />

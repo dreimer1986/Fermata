@@ -25,8 +25,12 @@ final class ModuleNotice {
 
 	static void check(MainActivity activity) {
 		var prefs = activity.getPreferences(0);
-		if (prefs.getBoolean(CHECKED, false) || activity.getWindowManager().getDefaultDisplay()
-				.getDisplayId() != Display.DEFAULT_DISPLAY || !pending.add(activity)) return;
+		if (activity.getWindowManager().getDefaultDisplay().getDisplayId() != Display.DEFAULT_DISPLAY) return;
+		if (prefs.getBoolean(CHECKED, false)) {
+			ProfileUpdates.check(activity);
+			return;
+		}
+		if (!pending.add(activity)) return;
 
 		var main = new Handler(Looper.getMainLooper());
 		var host = new ResultReceiver(main) {
@@ -50,6 +54,7 @@ final class ModuleNotice {
 					.setMessage(android.text.TextUtils.join("\n\n", messages))
 					.setPositiveButton(android.R.string.ok, null).show();
 			prefs.edit().putBoolean(CHECKED, true).apply();
+			if (messages.isEmpty()) ProfileUpdates.check(activity);
 		}, 1200);
 	}
 
