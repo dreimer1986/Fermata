@@ -130,6 +130,7 @@ final class RailHook {
 				case 177663684 -> new String[]{"ggo", "fxt", "hns"};
 				case 182664604 -> new String[]{"gng", "gcp", "hyu"};
 				case 183164844 -> new String[]{"gsg", "ggv", "ifc"};
+				case 183164954 -> new String[]{"gtf", "ghg", "ihz"};
 				default -> null;
 			};
 			if (types == null) return;

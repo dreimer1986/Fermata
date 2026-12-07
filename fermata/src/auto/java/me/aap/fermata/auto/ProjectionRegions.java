@@ -39,6 +39,7 @@ final class ProjectionRegions {
 			case 177663684 -> new ProjectionRegions(loader.loadClass("nxj"), loader.loadClass("nxi"), "z", "L", "dz");
 			case 182664604 -> new ProjectionRegions(loader.loadClass("owh"), loader.loadClass("owg"), "A", "N", "dz");
 			case 183164844 -> new ProjectionRegions(loader.loadClass("peo"), loader.loadClass("pen"), "B", "O", "dw");
+			case 183164954 -> new ProjectionRegions(loader.loadClass("pix"), loader.loadClass("piw"), "B", "P", "fd");
 			default -> null;
 		};
 	}
